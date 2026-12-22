@@ -103,6 +103,10 @@ def start_transfer(s, key, dest_mm):
         if other != key and np.linalg.norm(_vector(obj['xyz'], 3)[:2] - dest) < 65:
             raise ValueError('放置区已被占用')
 
+    return _queue_transfer(s, state, source, dest, key=key)
+
+
+def _queue_transfer(s, state, source, dest, *, key=None, lab=None):
     x, y, z = source / 1000
     drop = dest / 1000
     steps = [('张开夹爪', grip(.070))]
@@ -132,18 +136,25 @@ def start_transfer(s, key, dest_mm):
         legs.append(dict(phase=phase, q_rad=points))
         last = end
 
-    leg('移动至上方', [x, y, .105])
-    leg('下降对准', [x, y, z - .043])
-    steps.append(('闭合夹爪', grip(0)))
-    leg('垂直抬升', [x, y, .136])
-    leg('移至放置区', [*drop, .136])
-    leg('平稳下放', [*drop, .026])
+    leg('移动至上方', [x, y, .180 if lab == 'lift' else .105])
+    leg('下降对准', [x, y, z - (.019 if lab == 'lift' else .043)])
+    close = robot.Gripper('left', 0, speed=.015, force=5.) if lab == 'lift' else grip(0)
+    steps.append(('闭合夹爪', close))
+    travel = .078 if lab == 'lift' else .136
+    leg('垂直抬升', [x, y, travel])
+    if lab == 'lift':
+        steps.append(('短暂停留', .5))
+    else:
+        leg('移至放置区', [*drop, travel])
+    leg('平稳下放', [*drop, .090 if lab == 'stack' else .050 if lab == 'lift' else .026])
     steps.append(('松开夹爪', grip(.070)))
-    leg('退出放置区', [*drop, .14])
-    steps.append(('检查落点', .65))
+    leg('退出放置区', [*drop, .180 if lab == 'lift' else .14])
+    steps.append(('检查落点', 2.15 if lab else .65))
 
     # Reuse Station's contact monitor and placement verdict without changing
     # object poses or consulting simulator object positions to plan motion.
+    if lab:
+        return _start(s, 'experiment', steps)
     s.target = key
     s.saved = source / 1000
     s.bin = drop
