@@ -1,6 +1,7 @@
 from recover import *
 from joint_control import joint_state, start_joint_move
 from task_run import Task
+from goal_preview import preview
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import queue,traceback,struct,webbrowser
 from threading import Thread, Event, Condition
@@ -182,6 +183,13 @@ class HTTP(BaseHTTPRequestHandler):
    if size>1024 or size<=0:raise ValueError()
    p=json.loads(self.rfile.read(size))
    if not isinstance(p,dict) or not isinstance(p.get('op'),str):raise ValueError()
+   if p['op']=='preview':
+    try:
+     if not s.model:raise ValueError('请用 --qwen 启动模型服务')
+     result=preview(p.get('task'))
+    except (ValueError,KeyError,TypeError,OSError) as exc:
+     result=dict(ok=False,error=str(exc)[:100])
+    return self.send(json.dumps(result).encode())
    out=queue.Queue(1)
    commands.put_nowait((p,out,now()))
    answer=out.get(timeout=6)
