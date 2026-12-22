@@ -45,6 +45,7 @@ function can(id){
  const g=grp(),cap=mat(0x899199,.36,.74)
  let wrap=texture(1024,512,t=>canvasLabel(t,id))
  const label=mat('white',.31,.27,{map:wrap})
+ g.userData.label=label
  let skin=cyl(g,label,0,0,-.001,.020,.055)
  skin.rotation.order='ZXY';skin.rotation.z=-.55
  cyl(g,steel,0,0,.0284,.020,.004,.0173)
@@ -59,6 +60,7 @@ function can(id){
 }
 const objs=C.map((col,i)=>{let a=can(i),b=grp();box(b,mat(col,.42,.15),0,0,0,.04,.04,.04)
  let shadow=plane(root,soft,0,0,.00035,.082,.082);return {a,b,shadow}})
+const labels=objs.map(o=>o.a.userData.label.map)
 let seed=97
 function rnd(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const wood=texture(2048,2048,(c,w,h)=>{
@@ -200,6 +202,7 @@ export function draw(s){
  }
  s.bodies.forEach((p,i)=>{
   let {a,b,shadow}=objs[i];a.visible=s.cans;b.visible=!s.cans
+  a.userData.label.map=labels[(s.twins==='left'&&i===2)||(s.twins==='right'&&i===1)?0:i]
   apply(s.cans?a:b,p)
   let onTray=s.track&&Math.abs(p[0]-.201)<.03&&Math.abs(p[1]-s.shuttle[1])<.03
   shadow.position.set(p[0],p[1],onTray?.0144:.00038);shadow.material.opacity=Math.max(0,1-20*(p[2]-(s.cans?.032:.02)))
@@ -214,6 +217,14 @@ export function draw(s){
  renderer.setScissorTest(true);renderer.setViewport(0,0,u,l);renderer.setScissor(0,0,u,l)
  renderer.render(scene,wrist)
  small.getContext('2d').drawImage(renderer.domElement,0,h-l,u,l,0,0,small.width,small.height)
+ for(let id of ['can-1','can-2','can-3']){
+  const badge=$(id),pos=s.poses.find(row=>row.key===id)?.xyz
+  badge.hidden=!s.twins||!pos
+  if(!badge.hidden){
+   const q=v(pos[0]/1000,pos[2]/1000,-pos[1]/1000).project(main)
+   badge.style.left=(50+50*q.x)+'%';badge.style.top=(50-50*q.y)+'%'
+  }
+ }
  for(let n of names){
   let o=$('aim-'+n),p=s.detected[n]?.xyz
   o.hidden=!p||s.active||s.done.includes(n)||(s.track&&s.launched)

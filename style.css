@@ -55,3 +55,6 @@ body.tracking #auto{gap:10px}body.tracking #caminfo{display:none}
 #axes label{min-width:0}
 #axes code{color:var(--dim)}
 #axes input{margin-top:4px}
+
+#poses{white-space:pre-line;font:13px/1.7 monospace;color:#a4e4d5;padding:5px 0}
+.instance{position:absolute;pointer-events:none;transform:translate(-50%,-115%);border:1px solid #70dfc6;border-radius:5px;background:#102627e8;color:#b8ffec;font:12px monospace;padding:3px 6px;z-index:2}

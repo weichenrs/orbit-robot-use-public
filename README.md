@@ -1,20 +1,7 @@
 # ORBIT · 从任务理解到关节抓放
 
+开发进度、验收记录和待办见 [开发计划](docs/DEVELOPMENT.md)。当前包含静态桌面搬运和原有的移动托盘抓空恢复两条路径。
 
-本项目使用 MuJoCo 仿真，提供规则控制、静态搬运和抓空恢复示例。模型接口测试采用模拟响应。参见[跨设备同步](docs/SYNC.md)。本包不包含历史实验、录屏、模型权重或推理服务。
-
-## 开发入口
-
-新任务、分支和评审均在此公开仓库维护。先看 [研发队列 #8](https://github.com/weichenrs/orbit-robot-use-public/issues/8) 和 [迁移说明](docs/MIGRATION.md)。稳定版在 main，开发从 origin/dev 新建分支。使用 [同步脚本](docs/SYNC.md) 获取分支及讨论。
-
-要同时试用双罐堆叠和整句规划，可在干净工作区运行以下命令。
-
-~~~sh
-git fetch origin
-git switch --detach origin/integration/stack-studio
-~~~
-
-分别参考 [堆叠实验](https://github.com/weichenrs/orbit-robot-use-public/pull/40) 和 [规划操作台](https://github.com/weichenrs/orbit-robot-use-public/pull/41)。带载动作尚未通过验收，规划预览不会自动调用堆叠实验。
 
 ## 运行
 
@@ -48,18 +35,24 @@ python task_run.py '先把红罐放到右后方，再将黄罐移到左后方' r
 
 本地模式按中文句式解析颜色或画面方位，支持用「再」「然后」「接着」串联一至三步。每步需要明确的罐和桌面区域。使用 `--qwen` 后，每步交给视觉模型选择编号和区域，模型可弃权。两条路径都使用固定观察视角、RGB-D 定位和本地逆运动学，先检查落点占用，再执行抓放，最后复位重拍。默认要求三个异色直立罐均可分辨。未通过的步骤会终止余下任务，已经完成的搬运保留。
 
-### 同色实例与罐体姿态（命令行实验）
+### 同色实例与罐体姿态
+
+在操作台场景菜单选择「双红罐 · 布局 A」或「双红罐 · 布局 B」。输入「把最右边的红罐移到中央」。画面标签与侧栏共用实例编号，左右以固定 RGB-D 相机为准。侧栏显示倾角和可抓性。只有双指接触且处于抬升、搬运或下放阶段才允许夹持推算。看不清时隐藏对应的三维标签，落点仍须复拍确认。
+
+「打乱布局」会显示随机种子。使用相同布局类型与种子可在命令行复现，A 对应 right，B 对应 left。重置会清空实例编号关联。
 
 ```bash
 python task_run.py '把最右边的红罐移到中央' runs/red-right --twins right
 python task_run.py '把最左边的红罐移到左后' runs/red-left --twins left
 python task_run.py '把蓝罐移到中央' runs/pose --instances
 python twin_probe.py runs/twins --seed 42
+python task_run.py '把最右边的红罐移到中央' runs/seed0 --twins right --seed 0
+python tracking_eval.py runs/tracking --seeds 0 1 2
 ```
 
-`--instances` 为静态任务启用独立 RGB-D 实例与端盖拟合。`--twins` 同时把画面左侧或右侧的另一个罐改成红色。两个红罐只说「把红罐移到中央」会在运动前拒绝。查看 `result.json` 的 `observations`，其中 `xyz` 为端盖中心（毫米），`axis` 为轴向，`tilt` 为倾角（度）。端盖不可读时只估计体轴，不据此抓取。操作台和移动托盘仍走原路径。
+`--instances` 为静态任务启用独立 RGB-D 实例与端盖拟合。`--twins` 根据指定配色把另一个罐改成红色，打乱后其位置可变。两个红罐只说「把红罐移到中央」会在运动前拒绝。查看 `result.json` 的 `observations`，其中 `xyz` 为端盖中心（毫米），`axis` 为轴向，`tilt` 为倾角（度）。端盖不可读时只估计体轴，不据此抓取。普通分拣和移动托盘仍走原路径。
 
-`twin_probe.py` 默认只生成八张公开仿真测试图与答案表。按 [模型接入](TRANSPORT.md) 配置后，在新目录加 `--qwen` 评估编号选择。通过后可对上述搬运命令加 `--qwen` 测试完整动作。
+`twin_probe.py` 默认只生成八张公开仿真测试图与答案表。按 [模型接入](TRANSPORT.md) 配置后，在新目录加 `--qwen` 评估编号选择。通过后可对上述搬运命令加 `--qwen` 测试完整动作。详见 [实验记录](docs/DEVELOPMENT.md)。
 
 ## 启用 Qwen
 

@@ -21,14 +21,23 @@ function railUI(running){
  a.textContent=s.track?'瞄准 Y':'指力'
  document.querySelector('.telemetry small').textContent=s.track?'−16 s   /   mm':'−12 s'
  $('radar').hidden=$('settings').hidden=!s.track
- $('partial').hidden=s.track
+ $('partial').hidden=s.track||!!s.twins
+ $('targets').hidden=$('autoBtn').hidden=!!s.twins
+ notify('caminfo',s.twins?'编号随罐移动 · 左右以 215° 相机为准':'点击标记选取目标　·　拖拽旋转　·　滚轮缩放')
+ $('poses').hidden=!s.twins
+ if(s.twins){
+  $('all').hidden=true
+  notify('poses',s.poses.map(o=>o.key+'  '+(cn[o.color]||'?')+'罐   '+(o.tilt===null?'—':o.tilt.toFixed(1)+'°')+'  '+o.status).join('\n')||'正在定位…')
+  notify('position','观测 '+s.angle+'° · '+(s.seed===null?'默认布局':'种子 '+s.seed))
+  notify('count',s.poses.filter(o=>o.status==='可抓').length+' / 3 可抓')
+ }
  $('text').placeholder=s.track?'试试「抓取蓝罐并放置」':'试试「按黄蓝红分拣」'
  $('recover').hidden=!s.track
  $('jointPanel').hidden=s.track
  $('taskHint').hidden=s.track||!s.cans
  if(!s.track){
   if(s.cans){
-   $('text').placeholder='把画面最右边的罐子移到中央'
+   $('text').placeholder=s.twins?'把最右边的红罐移到中央':'把画面最右边的罐子移到中央'
    notify('taskHint',(s.planner==='Qwen'?'模型':'本地')+'搬运 · 左后 / 后中 / 右后 · 左侧 / 中央 / 右侧 · 左前 / 前中 / 右前')
   }
   s.arm.q_rad.forEach((q,i)=>notify('actual'+i,(q*180/Math.PI).toFixed(1)+'°'))
@@ -91,7 +100,7 @@ function refresh(){
  if(!s)return
  let running=s.active||s.batch.length>0
  if(running&&s.selected)chosen=s.selected
- $('task').value=s.track?'rail':s.cans?'cans':'cube'
+ $('task').value=s.twins||(s.track?'rail':s.cans?'cans':'cube')
  notify('live',!live?'已断开':s.paused?'已暂停':s.lock?'锁步仿真':'实时仿真')
  notify('lock',s.lock?'切换为实时':'切换为锁步')
  notify('pause',s.paused?'▷　继续':'Ⅱ　暂停')
@@ -143,7 +152,7 @@ $$('#tabs button').forEach((b,i)=>b.onclick=()=>{$$(' #tabs button').forEach(x=>
 for(let b of $$('[data-op]'))b.onclick=()=>send(b.dataset.op,{color:chosen})
 for(let op of ['pause','reset','stop','lock'])$(op).onclick=()=>send(op)
 $('shuffle').onclick=()=>send('reset',{random:true})
-$('task').onchange=e=>send('reset',{track:e.target.value==='rail',cans:e.target.value!=='cube'})
+$('task').onchange=e=>send('reset',{track:e.target.value==='rail',cans:e.target.value!=='cube',twins:['left','right'].includes(e.target.value)?e.target.value:''})
 $('autoBtn').onclick=()=>s.track&&(s.launched||s.attempt||s.error)?send('reset'):send('auto',{color:chosen})
 for(let b of $$('#policy button'))b.onclick=()=>send('reset',{disturb:b.value})
 $('retry').onchange=e=>send('reset',{retry:e.target.value==='yes'})
@@ -175,7 +184,7 @@ $('phrase').onsubmit=e=>{
  if(/停下|停止|取消/.test(t))send('stop')
  else if(/暂停|继续/.test(t)){if(s.paused===t.includes('继续'))send('pause')}
  else if(/^机械臂复位$|^复位$/.test(t))send('home')
- else if(!s.track&&s.cans&&!/^(按[红黄蓝]{3}分拣|全部分拣|分拣全部|放下|放入|(?:抓起|只抓|拿起|分拣)?[红黄蓝]色?罐?)$/.test(t)){
+ else if(s.twins||!s.track&&s.cans&&!/^(按[红黄蓝]{3}分拣|全部分拣|分拣全部|放下|放入|(?:抓起|只抓|拿起|分拣)?[红黄蓝]色?罐?)$/.test(t)){
   send('transfer',{task:t})
   return
  }
