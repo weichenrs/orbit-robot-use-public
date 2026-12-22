@@ -74,6 +74,7 @@ function tip(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeou
 async function send(op,extra={}){
  if(!ready||!live)return tip('连接尚未就绪')
  if(resetting&&op!=='stop')return tip('正在更新场景，请稍候')
+ if(['reset','stop'].includes(op))clearPlan()
  if(op==='reset'){resetting=true;refresh()}
  let t=performance.now()
  try{
@@ -109,6 +110,7 @@ function refresh(){
  $('all').hidden=!s.cans||s.track
  notify('all',running&&s.batch.length?'待分拣　'+s.batch.map(n=>cn[n]).join(' → '):'连续分拣全部')
  for(let b of $$('#auto button,#manual button,.actions [data-op]'))b.disabled=!!running||s.paused||!live||resetting
+ $('runPlan').disabled=!!running||s.paused||!live||resetting||s.track||!s.cans
  for(let b of $$('#reset,#shuffle,#task'))b.disabled=resetting
  if(!pt||s.done.includes(chosen))for(let b of $$('#autoBtn,[data-op="pick"],[data-op="approach"]'))b.disabled=true
  $('all').disabled||=!Object.keys(s.detected).length
@@ -139,7 +141,64 @@ $('preset').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{preset(i);$
 for(let n of names){
  $('aim-'+n).onclick=document.querySelector('[data-name="'+n+'"]').onclick=()=>choose(n)
 }
-$$('#tabs button').forEach((b,i)=>b.onclick=()=>{$$(' #tabs button').forEach(x=>x.classList.toggle('on',x===b));$('auto').hidden=i===1;$('manual').hidden=!i})
+function tab(index){
+ $$('#tabs button').forEach((b,i)=>b.classList.toggle('on',i===index))
+ ;['planPanel','auto','manual'].forEach((id,i)=>$(id).hidden=i!==index)
+}
+$$('#tabs button').forEach((b,i)=>b.onclick=()=>tab(i))
+let revision=0, command=''
+function clearPlan(){
+ revision++
+ command=''
+ $('steps').replaceChildren()
+ $('runPlan').hidden=true
+ notify('planInfo','预览时机械臂保持待命')
+}
+$('instruction').oninput=clearPlan
+$('example').onclick=()=>{
+ clearPlan()
+ $('instruction').value='抓取红罐子放到桌边，把蓝罐放到黄罐上，再把黄罐放到红罐上'
+}
+$('preview').onclick=async()=>{
+ const text=$('instruction').value.trim()
+ if(!text)return tip('请输入任务')
+ clearPlan()
+ const ticket=revision
+ $('preview').disabled=true
+ notify('planInfo','正在等待模型拆解任务…')
+ try{
+  const r=await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({op:'preview',task:text})})
+  const result=await r.json()
+  if(ticket!==revision)return
+  if(!result.ok)throw Error(result.error||'解析失败')
+  const blocked=result.steps.some(x=>x.reason)
+  for(const step of result.steps){
+   const item=document.createElement('li')
+   item.textContent=step.color+'罐 → '+step.dest
+   const detail=document.createElement('small')
+   detail.textContent=step.reason||'执行前复核位置与占用'
+   if(step.reason)detail.className='blocked'
+   item.append(detail)
+   $('steps').append(item)
+  }
+  history.push({command:'preview',text,result})
+  const status=blocked?'整单暂停 · 存在未支持动作':s.track||!s.cans?'请切到饮料罐分拣后重新预览':'核对各步后可执行'
+  notify('planInfo',result.ms+' ms · '+status)
+  if(!blocked&&s.cans&&!s.track){
+   command=result.steps.map(x=>'把'+x.color+'罐移到'+x.dest).join('；')
+   $('runPlan').hidden=false
+  }
+ }catch(e){if(ticket===revision)notify('planInfo',e.message)}
+ finally{$('preview').disabled=false}
+}
+$('runPlan').onclick=async()=>{
+ if(!command||s.track||!s.cans)return
+ const task=command
+ clearPlan()
+ const ok=await send('transfer',{task})
+ notify('planInfo',ok?'已提交，进度见操作记录':'未能提交任务')
+}
 for(let b of $$('[data-op]'))b.onclick=()=>send(b.dataset.op,{color:chosen})
 for(let op of ['pause','reset','stop','lock'])$(op).onclick=()=>send(op)
 $('shuffle').onclick=()=>send('reset',{random:true})
@@ -175,6 +234,12 @@ $('phrase').onsubmit=e=>{
  if(/停下|停止|取消/.test(t))send('stop')
  else if(/暂停|继续/.test(t)){if(s.paused===t.includes('继续'))send('pause')}
  else if(/^机械臂复位$|^复位$/.test(t))send('home')
+ else if(/[，,；;]|然后|接着|再|罐子?上|桌边|堆叠/.test(t)){
+  clearPlan()
+  $('instruction').value=t
+  tab(0)
+  $('preview').click()
+ }
  else if(!s.track&&s.cans&&!/^(按[红黄蓝]{3}分拣|全部分拣|分拣全部|放下|放入|(?:抓起|只抓|拿起|分拣)?[红黄蓝]色?罐?)$/.test(t)){
   send('transfer',{task:t})
   return

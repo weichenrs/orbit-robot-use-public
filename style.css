@@ -55,3 +55,19 @@ body.tracking #auto{gap:10px}body.tracking #caminfo{display:none}
 #axes label{min-width:0}
 #axes code{color:var(--dim)}
 #axes input{margin-top:4px}
+aside{overflow-y:auto}
+#tabs button{padding-inline:4px;white-space:nowrap}
+#planPanel{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+#planPanel textarea{resize:vertical;background:#0e141a;border:1px solid var(--line);border-radius:9px;color:var(--fg);font:14px/1.55 system-ui;padding:11px;width:100%;min-height:76px}
+#planPanel textarea:focus{outline:1px solid var(--mint)}
+#example{font-size:12px;padding:5px 10px;color:var(--mint)}
+#planInfo,#steps small{color:var(--dim);font:12px/1.5 system-ui}
+#steps{overflow:auto;margin:0;padding:0 0 0 24px;min-height:50px}
+#steps li{font-size:14px;padding:7px 0;border-top:1px solid var(--line)}
+#steps li::marker{color:var(--mint);font:13px var(--mono)}
+#steps small{display:block;margin-top:3px}
+#steps .blocked{color:#f7bf78}
+aside:has(#planPanel:not([hidden])) .telemetry{display:none!important}
+#manual{overflow:auto;min-height:140px}
+#tabs,.status,.actions{flex-shrink:0}
+@media(max-height:800px){#planPanel{gap:6px}#steps li{padding:4px 0}}
