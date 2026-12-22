@@ -1,8 +1,24 @@
 # ORBIT 开发计划与接手清单
 
-更新于 2026-12-18。[PR #11](https://github.com/weichenrs/orbit-robot-use-public/pull/11) 已合入 `dev`，[PR #12](https://github.com/weichenrs/orbit-robot-use-public/pull/12) 已合入 `dev`。本轮分支 `feat/studio-instance-tracking` 基于 `迁移前版本`。从 [开发 PR 列表](https://github.com/weichenrs/orbit-robot-use-public/pulls?q=is%3Apr+base%3Adev) 核对评审进度。
+更新于 2026-12-20。[PR #12](https://github.com/weichenrs/orbit-robot-use-public/pull/12) 已合入 `dev`，本轮基于 `迁移前版本`，并在实验分支合入 [操作台实例跟踪的四个提交](https://github.com/weichenrs/orbit-robot-use-public/pulls)（截至 `迁移前版本`）。从 [开发 PR 列表](https://github.com/weichenrs/orbit-robot-use-public/pulls?q=is%3Apr+base%3Adev) 核对评审进度。
 
 当前目标是在 MuJoCo 桌面上根据一句话选择物体与落点，完成搬运并给出可复核的结果。操作台和命令行共用执行器。只接仿真，不连接真机。
+
+## 2026-12-20 · ORBIT 04 Observe
+
+- [x] [主动观察与撤手复核](observe04/README.md)。继承 #7、#11、#12 的开发基线，独立命令行接入现有端盖拟合、模型协议和 Recover。未合入 #1、#2 的代码。ORBIT 04 是本轮实验名，不代表 #5 已发布。
+- [x] Linux、Python 3.12、MuJoCo 3.17.0、EGL，固定场景本地规则。运行 `python observe04.py runs/observe`。四次放置均稳定 776 步，两次主动停止。每种情况各一轮，不能估计泛化成功率。
+- [x] 保留失败对照。首版撤手后只看 19°，物理通过但红罐端盖被机械臂部分遮挡，视觉复核失败。增加同时间戳的 97° 补看后通过。抓取前限制单视角时，遮挡例仍拒抓。
+- [ ] 真实模型评测仍待可用推理服务。#8、#10 保持开放。移动托盘双红罐身份跟踪、G2 及 Observe 操作台接入仍待开发。静态双红罐操作台见下方第三轮记录。
+
+| 场景 | 决策视角 | 抓取次数 | 物理 / 视觉偏差 mm | 结果 |
+| --- | --- | ---: | --- | --- |
+| 正常 | 215° | 1 | 0.87 / 0.93 | 放置成功 |
+| 遮挡 | 215° → 155° | 1 | 0.82 / 0.72 | 换视角后成功 |
+| 推开 | 215° → 215° | 2 | 0.85 / 0.88 | 抓空后成功 |
+| 瞄准偏差 | 215° → 215° | 2 | 0.83 / 0.94 | 抓空后成功 |
+| 平躺 | 215° → 155° → 180° | 0 | — | 拒抓 |
+| 工作区外 | 215° → 155° → 180° | 0 | — | 拒抓 |
 
 ## 2026-12-18 第三轮进度
 
