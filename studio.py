@@ -34,6 +34,43 @@ def render_state(s):
 def sense(b,angle,cans,track):
  f=look(b,angle)
  return f,detect(f,cans),observe(b)[1:] if track else (None,False)
+SOFTWARE = '--software' in sys.argv
+VIEWS = {
+ '/camera/front': (.86, 215, -46),
+ '/camera/side': (.88, 155, -37),
+ '/camera/top': (.76, 180, -87),
+ '/camera/wide': (1.35, 220, -35),
+ '/camera/wrist': None,
+}
+
+def camera_jpeg(b, view):
+ # Called only on the backend's EGL thread. Never change the perception camera.
+ camera='left_wrist'
+ if view is not None:
+  camera=mujoco.MjvCamera()
+  camera.lookat[:]=[.29,.255,.12]
+  camera.distance,camera.azimuth,camera.elevation=view
+ renderer=b._rend()
+ with b.lock:
+  renderer.update_scene(b.data,camera=camera,scene_option=b._opt)
+ rgb=renderer.render()
+ ok,jpeg=cv2.imencode('.jpg',cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR),[cv2.IMWRITE_JPEG_QUALITY,86])
+ if not ok:raise RuntimeError('JPEG encoding failed')
+ return jpeg.tobytes()
+
+def sample_sync():
+ global seen
+ b=s.b
+ with render_lock:
+  f,det,(obs,backup)=b._on_render_thread(sense,b,s.angle,s.cans,s.track)
+ # Simulation time is frozen throughout capture, as in trial.run.
+ s.snapshot=f,det,now()
+ s.sight=now()
+ s.detected=det
+ s.see(obs)
+ if backup:s.backups+=1
+ seen+=1
+
 def eyes():
  global seen
  while True:
@@ -57,6 +94,7 @@ def control():
  frames=steps=0
  earlier=seen
  pending=0
+ sample_tick=0
  while True:
   if now()-last_view>3 and task is None and not (s.active or s.stage) and commands.empty():
    time.sleep(.08);due=last=now();frames=steps=0;earlier=seen;continue
@@ -95,6 +133,11 @@ def control():
     if s.active and s.cmd is None:s.fault(e)
     reply.put(dict(ok=False,error=str(e)))
   try:
+   if SOFTWARE:
+    if sample_tick%13==0 or s.stage=='observe' or (p and p.get('op')=='reset'):
+     sample_sync()
+     due=now()
+    sample_tick+=1
    active=s.active
    if task is not None:
     # Keep the UI camera from replacing the checked detections before IK.
@@ -155,6 +198,11 @@ class HTTP(BaseHTTPRequestHandler):
   global last_view
   path=urlsplit(self.path).path
   if self.headers.get('Host')!=HOST:return self.send(b'',code=403)
+  if SOFTWARE and path in VIEWS:
+   with render_lock:
+    b=s.b
+    image=b._on_render_thread(camera_jpeg,b,VIEWS[path])
+   return self.send(image,'image/jpeg')
   if path=='/events':
    self.send_response(200)
    self.send_header('Content-Type','text/event-stream')
@@ -172,6 +220,7 @@ class HTTP(BaseHTTPRequestHandler):
   elif path=='/mesh':self.send(mesh,'application/octet-stream')
   elif path in ('/','/style.css','/app.js','/three.js','/render.js'):
    name=path[1:] or 'index.html'
+   if SOFTWARE and name=='render.js':name='software.js'
    kind='text/'+{'js':'javascript','css':'css','html':'html'}[name.split('.')[-1]]
    self.send((ROOT/name).read_bytes(),kind+'; charset=utf-8')
   else:self.send(b'',code=404)
@@ -207,7 +256,7 @@ if __name__=='__main__':
  cond=Condition();commands=queue.Queue(8);render_lock=threading.Lock()
  serial=seen=0
  last_view=now()
- for fn in [control,eyes]:Thread(target=fn,daemon=True).start()
+ for fn in ([control] if SOFTWARE else [control,eyes]):Thread(target=fn,daemon=True).start()
  print('ORBIT',URL,flush=True)
  if '--open' in sys.argv:webbrowser.open(URL)
  try:server.serve_forever()
