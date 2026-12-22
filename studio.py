@@ -1,6 +1,4 @@
 from recover import *
-from joint_control import joint_state, start_joint_move
-from task_run import Task
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import queue,traceback,struct,webbrowser
 from threading import Thread, Event, Condition
@@ -24,8 +22,6 @@ def render_state(s):
  d=s.b.data
  names=list(colors)
  z=s.state()
- if not s.track:z['arm']=joint_state(s)
- if task is not None:z['active']=True
  z.update(mesh=[pose(d.geom_xpos[i],d.geom_xmat[i]) for i in indices],
           bodies=[pose(d.body(n).xpos,d.body(n).xmat) for n in names],
           wrist=pose(d.cam('left_wrist').xpos,d.cam('left_wrist').xmat),
@@ -52,13 +48,13 @@ def eyes():
     seen+=1
   time.sleep(max(.002,.05-(now()-stamp)))
 def control():
- global packet,serial,task
+ global packet,serial
  due=last=lastsend=now()
  frames=steps=0
  earlier=seen
  pending=0
  while True:
-  if now()-last_view>3 and task is None and not (s.active or s.stage) and commands.empty():
+  if now()-last_view>3 and not (s.active or s.stage) and commands.empty():
    time.sleep(.08);due=last=now();frames=steps=0;earlier=seen;continue
   try:
    p,reply,t=commands.get_nowait()
@@ -66,19 +62,10 @@ def control():
   if p:
    try:
     op=p['op']
-    if op in ('reset','stop'):
-     if task is not None:task.cancel();task=None
-     s.batch=[];s.misses=0
-    if task is not None and op!='pause':
-     raise ValueError('搬运任务进行中，请先停止')
-    if s.batch and op in ('transfer','joint'):raise ValueError('请先停止分拣')
+    if op in ('reset','stop'):s.batch=[];s.misses=0
     if op=='reset':
      with render_lock:s.submit(p)
      due=now()
-    elif op=='transfer':
-     task=Task(s,p.get('task'),model=s.model)
-    elif op=='joint':
-     start_joint_move(s,p.get('q_rad'))
     elif op=='sort':
      if s.track or not s.cans or s.active or s.paused:raise ValueError('请在分拣场景空闲时启动')
      order=p.get('order',['red','blue','gold'])
@@ -96,13 +83,7 @@ def control():
     reply.put(dict(ok=False,error=str(e)))
   try:
    active=s.active
-   if task is not None:
-    # Keep the UI camera from replacing the checked detections before IK.
-    if task.phase=='planning':
-     with render_lock:task.tick(s)
-    elif task.tick(s):steps+=1
-    if task.phase=='complete':task=None
-   elif s.tick():steps+=1
+   if s.tick():steps+=1
    if active and not s.active and s.batch:
     if s.mode=='auto' and s.msg=='放置成功':s.submit(dict(op='home'))
     elif s.mode=='home':pending=now()+.24
@@ -121,7 +102,6 @@ def control():
      s.batch=s.batch[1:]
   except Exception as e:
    traceback.print_exc()
-   if task is not None:task.cancel();task=None
    s.batch=[]
    s.fault(e)
   ts=now()
@@ -200,7 +180,6 @@ if __name__=='__main__':
    webbrowser.open(URL)
    sys.exit(0)
   raise
- task=None
  s=Recovery('--qwen' in sys.argv)
  s.vision=0;s.pace=0;s.batch=[];s.misses=0
  indices,mesh=assets(s.b.model)

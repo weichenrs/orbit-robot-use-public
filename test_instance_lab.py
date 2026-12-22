@@ -37,13 +37,3 @@ class LabTest(unittest.TestCase):
                 server.shutdown()
                 thread.join()
         self.assertEqual(select(frame, 0, 'right', 0), 'stop')
-
-    def test_instance_binding(self):
-        from instance_lab import resolve_instance
-        boxes = [[5, 5, 20, 20]]
-        tracks = {'red': {'uv': [10, 10]}}
-        self.assertEqual(resolve_instance('1', boxes, tracks), 'red')
-        self.assertEqual(resolve_instance('stop', boxes, tracks), 'stop')
-        self.assertEqual(resolve_instance('1', boxes, {}), 'stop')
-        tracks['blue'] = {'uv': [15, 15]}
-        self.assertEqual(resolve_instance('1', boxes, tracks), 'stop')

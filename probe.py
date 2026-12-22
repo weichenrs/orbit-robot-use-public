@@ -1,4 +1,4 @@
-"""Python standard library only. Sends bundled simulated images to the configured endpoint on --qwen."""
+"""Python standard library only. Sends bundled simulated images to 127.0.0.1:8000 on --qwen."""
 import argparse, json, math, statistics, time
 from pathlib import Path
 import planner

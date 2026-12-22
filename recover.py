@@ -1,6 +1,6 @@
 """Bounded recovery for an actual empty close. No simulator reset or object pose writes."""
 from track import *
-import planner, instance_lab, os
+import planner
 
 class Recovery(Pursuit):
  def __init__(self,model=False):
@@ -76,16 +76,7 @@ class Recovery(Pursuit):
   self.frame_time=f.t
   if self.model:
    self.wait_from=now()
-   self.numbered = not self.retrying and os.getenv('ORBIT_INSTANCE') == '1'
-   if self.numbered:
-    image = cv2.cvtColor(f.rgb, cv2.COLOR_RGB2BGR)
-    boxes = instance_lab.propose(image)
-    view = instance_lab.annotate(image, boxes)
-    self.proposals = boxes, det
-    if self.trace:cv2.imwrite(str(self.trace/'numbered.jpg'), view)
-    self.waiting = planner.POOL.submit(instance_lab.select, view, len(boxes), self.goal_text, 8000)
-   else:
-    self.waiting=planner.POOL.submit(planner.choose,jpg,self.goal_text,self.target if self.retrying else '')
+   self.waiting=planner.POOL.submit(planner.choose,jpg,self.goal_text,self.target if self.retrying else '')
    self.stage='infer'
    self.phase='Qwen 判断中'
    self.log(self.phase)
@@ -129,16 +120,6 @@ class Recovery(Pursuit):
     try:answer=self.waiting.result()
     except Exception as ex:raise ValueError('模型未返回有效选项 · '+type(ex).__name__) from ex
     self.waiting=None
-    if self.numbered:
-     key = instance_lab.resolve_instance(answer, *self.proposals)
-     self.log('实例选择',number=answer,track=key,boxes=self.proposals[0])
-     if key != 'stop':
-      current = self.snapshot
-      if not current or current[0].t < self.frame_time or key not in current[1]:
-       raise ValueError('实例已不可见')
-      delta = np.subtract(current[1][key]['uv'], self.proposals[1][key]['uv'])
-      if np.linalg.norm(delta) > 12:raise ValueError('目标移动，请重新观察')
-     answer = key
     self.act(answer)
   if self.stage=='take':
    # Simulated external tap at the base. Apply force and torque only, never edit pose/velocity.

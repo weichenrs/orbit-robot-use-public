@@ -13,7 +13,7 @@ python instance_lab.py demo01
 
 查看 demo01 下的五张编号图和 results.json。xywh 为左上角及宽高，单位像素。编号从 1 开始按左边界排序，仅当前帧有效。默认 answer=null 表示未请求模型。完整仿真环境另跑 python test_adapter.py。
 
-网关适配和最新进展见 [模型接入](TRANSPORT.md) 与 [开发计划](docs/DEVELOPMENT.md)。已有本机 vLLM 视觉服务时，将 ORBIT_MODEL 设为服务实际提供的模型名（PowerShell 用 $env:ORBIT_MODEL，Bash 用 export）。本机默认沿用 planner.py 的多模态消息与 structured_outputs.choice 协议。只使用公开样图与测试指令。
+已有本机 vLLM 视觉服务时，将 ORBIT_MODEL 设为服务实际提供的模型名（PowerShell 用 $env:ORBIT_MODEL，Bash 用 export）。沿用 planner.py 的多模态消息与 structured_outputs.choice 协议。只使用公开样图与测试指令。
 
 ```bash
 python instance_lab.py spatial01 --qwen --goal "拿最右边的饮料罐"
