@@ -7,7 +7,19 @@
 - `main` 是稳定入口。#1、#2、#5 目标为 main，合入前要单独复核来源与范围。
 - `dev` 是新工作的起点。盘点时相对 main 只多七份文档和配置示例，尚未整合下面的实验。
 - `integration/stack-studio` 只用于联合试用 #40、#41。两者独立评审，预览不会驱动堆叠。
-- `feat/studio-instance-tracking` 未找到独立 PR。先和 #13 对比跟踪改动，保留分支，避免重复合并。
+- `feat/studio-instance-tracking` 已包含在 #13 的提交历史中，保留供对照，无需另行合并。
+
+## 哪些改动需要一起审
+
+对整理前 16 个开放 PR 的来源提交两两运行 `git merge-tree --write-tree`，120 对中有 5 对存在文本冲突。下表是原有冲突，文件名按整理前路径列出。自动合并成功仍需功能验收。
+
+| 冲突组合 | 文件 | 建议顺序 |
+|---|---|---|
+| #2 × #37 | BENCHMARK.md、benchmark.py、test_benchmark.py、verify_benchmark.py | 先核对 #2 在 recover.py 的改动，再把 #37 的布局验证和配对检查作为增量验收。两者没有祖先关系。 |
+| #13 × #39、#15 × #39 | docs/DEVELOPMENT.md | 保留 #39 的排期入口，按 #13、#15 顺序补入各自实验记录。 |
+| #13 × #41、#15 × #41 | app.js、studio.py、style.css | 对照实例跟踪和规划页签，合并一次共享界面后复测两套操作。#40 与 #41 的组合试用未覆盖这些冲突。 |
+
+跟踪分支 → #13 → #15 是同一提交链。用 `git diff origin/feat/observe-active-views..origin/feat/observe05-comparison` 可直接看 #15 独有的 7 个文件变更。合入 #13 前若采用压缩合并，需重新核对 #15 的比较基线。
 
 ## 开放评审
 
