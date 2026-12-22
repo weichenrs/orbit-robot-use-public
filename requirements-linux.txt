@@ -1,0 +1,7 @@
+# Initial Linux x86_64 / Python 3.12 candidates, not a Linux lockfile.
+mujoco==3.17.0
+ruckig==0.19.4
+numpy>=2.1,<3
+scipy>=1.14,<2
+Pillow>=10
+opencv-python-headless==4.11.0.86

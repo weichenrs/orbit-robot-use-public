@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orbit Recover · 机械臂操作台</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
+<body><header><div class="brand"><svg viewBox="0 0 40 40" width="35" height="35" fill="none" stroke="currentColor" stroke-width="3.7"><circle cx="20" cy="20" r="14"/><ellipse cx="20" cy="20" rx="20" ry="6.3" transform="rotate(-36 20 20)"/></svg>ORBIT</div><span class="divider"></span><b>机械臂操作台</b><span class="muted tag">YAM &nbsp; / &nbsp; MuJoCo</span><div class="spacer"></div><span id="live">连接中</span><button id="lock">实时模式</button><button id="pause">Ⅱ　暂停</button><button id="reset">↺　重置</button></header>
+<main>
+<section><div class="bar"><div><small>WORKCELL &nbsp; / &nbsp; 03</small><select id="task" aria-label="任务"><option value="rail">抓空恢复</option><option value="cans">饮料罐分拣</option><option value="cube">方块移放</option></select></div><div class="spacer"></div><button id="shuffle">⇄　打乱布局</button><button id="record">⦿　录制</button></div>
+<div class="stage"><canvas id="view"></canvas>
+<div id="wait">正在加载机械臂与物理场景…</div>
+<div class="cam-title"><i></i> 主视角 <span id="ft"></span></div>
+<div id="recover" hidden><small id="source"></small><b id="round"></b><span id="delta"></span></div><div id="radar"><div class="row"><span>托盘位置</span><b id="pos"></b><span id="velocity"></span></div><div id="ruler"><i id="tip"></i><i id="aim"></i></div><div class="row"><span id="turn"></span><span class="spacer"></span><span id="future"></span></div></div>
+<div id="preset"><button class="on">正面</button><button>侧面</button><button>俯视</button><button>全景</button></div>
+<button class="aim" id="aim-red" aria-label="选择红色物体" hidden></button><button class="aim" id="aim-blue" aria-label="选择蓝色物体" hidden></button><button class="aim" id="aim-gold" aria-label="选择黄色物体" hidden></button>
+<div class="caminfo" id="caminfo">点击标记选取目标　·　拖拽旋转　·　滚轮缩放</div><span id="clock">00:00.00</span></div>
+<div class="lower">
+<article class="wrist"><canvas id="wrist" width="560" height="420"></canvas><div class="cam-title"><i></i> 腕部相机</div></article>
+<article class="sensors"><h3>夹爪反馈 <em id="held">未接触</em></h3><div class="force"><span>左指</span><meter min="0" max="15" id="l"></meter><code id="lf"></code></div><div class="force"><span>右指</span><meter id="r" min="0" max="15"></meter><code id="rf"></code></div>
+<div class="row pair"><div>开度<b id="gap"></b></div><div>峰值高度<b id="peak"></b></div></div></article>
+<article class="logs"><h3>操作记录 <button id="save">导出 ↓</button></h3><div id="events"></div></article>
+</div>
+</section>
+<aside>
+<div class="row"><h2>动作控制</h2><div class="spacer"></div><span id="count">0 / 3</span></div>
+<div id="tabs"><button class="on" id="modeName">视觉搬运</button><button>手动控制</button></div>
+<div id="auto">
+<h4>目标物体 <span class="spacer"></span><span id="sense">RGB-D</span></h4>
+<div id="targets"><button data-name="red"><i></i>红色</button><button data-name="blue"><i></i>蓝色</button><button data-name="gold"><i></i>黄色</button></div>
+<p id="position" class="digits"></p>
+<div id="settings">
+<h4>罐底扰动<span class="spacer"></span><small>切换后重置</small></h4>
+<div class="grid" id="policy"><button value="off">不干扰</button><button value="once">首次推开</button><button value="twice">两次推开</button></div>
+<div class="row"><select id="retry" aria-label="抓空处理"><option value="yes">抓空重试一次</option><option value="no">抓空即停止</option></select><select id="speed" aria-label="轨道速度"><option value="10">10 mm/s</option><option value="14" selected>14 mm/s</option><option value="18">18 mm/s</option></select></div>
+<button id="reverse" hidden>立即换向</button></div>
+<button class="primary big" id="autoBtn">抓取并放置</button>
+<div class="row" id="partial"><button data-op="approach">预对准</button><button data-op="pick">只抓取</button><button data-op="place">放入槽位</button></div>
+<button id="all" class="big">连续分拣全部</button>
+<small id="taskHint" hidden></small>
+<form id="phrase"><input id="text" aria-label="快捷指令" placeholder="试试「按黄蓝红分拣」" autocomplete="off"><button title="执行快捷指令">↵</button></form>
+</div>
+<div id="manual" hidden>
+<details id="jointPanel" hidden>
+<summary>关节直控 · J1 – J6（°）</summary>
+<div id="axes" class="grid"></div>
+<div class="row"><button id="readArm">读取角度</button><button class="primary" id="sendArm">执行关节目标</button></div>
+<small>绝对角度 · 仅仿真 · 无全路径避障</small>
+</details>
+<h4>末端微调 <span class="spacer"></span><select id="step"><option>2 mm</option><option selected>5 mm</option><option>20 mm</option></select></h4>
+<div class="grid" id="jog"></div>
+<h4>Quick Move <span class="spacer"></span>XYZ · mm</h4><div class="grid" id="coords"><input type="number" aria-label="X" value="330"><input type="number" aria-label="Y" value="260"><input type="number" aria-label="Z" value="136"></div>
+<div class="row"><button id="here">读取当前位置</button><button id="move" class="primary">移动</button></div>
+<div class="row"><button id="open">张开</button><button id="close">闭合</button><button data-op="home">回初姿</button></div>
+</div>
+<div class="telemetry"><h4>实时曲线 <div class="spacer"></div><span>腕高</span><span>指力</span></h4><canvas id="plot" width="628" height="190"></canvas><div class="row"><small>−12 s</small><div class="spacer"></div><small>NOW</small></div></div>
+<div class="status"><div class="row"><b id="phase">准备中</b><code id="progress"></code></div><div id="track"><span></span></div><p id="msg">正在连接本地仿真</p></div>
+<div class="row actions"><button data-op="home">机械臂复位</button><button id="stop">■　停止</button></div>
+</aside>
+</main>
+<footer><span>末端坐标</span><code id="tcp"></code><div class="spacer"></div><span id="rates"></span><span class="divider"></span><span>仅本机仿真</span></footer>
+<div id="toast" hidden></div><script type="module" src="/app.js"></script></body></html>
