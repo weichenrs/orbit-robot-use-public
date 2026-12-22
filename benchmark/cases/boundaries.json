@@ -1,0 +1,12 @@
+[
+  [{"stage":"grip","requested":"red","observed":"blue"},"wrong_object","stop"],
+  [{"stage":"grip","force_N":[0,0],"retry_left":0},"miss","stop"],
+  [{"stage":"lift","previous_contact":true,"force_N":[0,0]},"slip","stop"],
+  [{"stage":"locate","target_mm":[90,230],"rgbd_mm":[100,230]},"localization","stop"],
+  [{"stage":"locate","target_mm":[90,230],"rgbd_mm":[99.99,230]},null,"continue"],
+  [{"stage":"observe","visible_fraction":0.2,"ambiguous":true},"occlusion","stop"],
+  [{"stage":"observe","requested":"red","detections":[["blue",201,157],["gold",395,370]]},"missing","stop"],
+  [{"stage":"place","held":101,"high":101,"force_N":[0,0],"stable_steps":649,"offset_mm":1},"placement","stop"],
+  [{"stage":"place","held":101,"high":101,"force_N":[0,0],"stable_steps":650,"offset_mm":1},null,"complete"],
+  [{"stage":"place","held":101,"high":101,"force_N":[0,0],"stable_steps":650,"offset_mm":10},"placement","stop"]
+]
