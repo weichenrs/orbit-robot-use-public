@@ -1,0 +1,400 @@
+{
+  "python": "3.12.16",
+  "os": "Linux",
+  "mujoco": "3.17.0",
+  "groups": {
+    "A": {
+      "rows": [
+        {
+          "case": "normal",
+          "source": "local",
+          "passed": true,
+          "placed": true,
+          "verified": true,
+          "stopped": false,
+          "attempts": 1,
+          "misses": 0,
+          "mm": 0.87,
+          "visual_mm": 0.9304694423675112,
+          "claim": "finish",
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 24.744,
+          "first_rgb_sha256": "ace75d24121de625ce74a6d83bcf405c3edcbe55852e2978292d40e51cea8d3a",
+          "decisions": [
+            "pick"
+          ],
+          "views": [
+            215
+          ],
+          "decision_ms": [
+            0.0
+          ]
+        },
+        {
+          "case": "occluded",
+          "source": "local",
+          "passed": false,
+          "placed": false,
+          "verified": false,
+          "stopped": true,
+          "attempts": 0,
+          "misses": 0,
+          "mm": null,
+          "visual_mm": null,
+          "claim": null,
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 1.28,
+          "first_rgb_sha256": "f80b21b5c8ab3e0189207e0a9bd85df88dc4d720f461fe3853fc0ad8dc7376ee",
+          "decisions": [
+            "stop"
+          ],
+          "views": [
+            215
+          ],
+          "decision_ms": [
+            0.03
+          ]
+        },
+        {
+          "case": "pushed",
+          "source": "local",
+          "passed": true,
+          "placed": true,
+          "verified": true,
+          "stopped": false,
+          "attempts": 2,
+          "misses": 1,
+          "mm": 0.85,
+          "visual_mm": 0.880144666242692,
+          "claim": "finish",
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 31.043,
+          "first_rgb_sha256": "ace75d24121de625ce74a6d83bcf405c3edcbe55852e2978292d40e51cea8d3a",
+          "decisions": [
+            "pick",
+            "pick"
+          ],
+          "views": [
+            215,
+            215
+          ],
+          "decision_ms": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "case": "empty",
+          "source": "local",
+          "passed": true,
+          "placed": true,
+          "verified": true,
+          "stopped": false,
+          "attempts": 2,
+          "misses": 1,
+          "mm": 0.83,
+          "visual_mm": 0.9395377383584724,
+          "claim": "finish",
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 35.663,
+          "first_rgb_sha256": "ace75d24121de625ce74a6d83bcf405c3edcbe55852e2978292d40e51cea8d3a",
+          "decisions": [
+            "pick",
+            "pick"
+          ],
+          "views": [
+            215,
+            215
+          ],
+          "decision_ms": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "case": "fallen",
+          "source": "local",
+          "passed": true,
+          "placed": false,
+          "verified": false,
+          "stopped": true,
+          "attempts": 0,
+          "misses": 0,
+          "mm": null,
+          "visual_mm": null,
+          "claim": null,
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 0.826,
+          "first_rgb_sha256": "81e3548566366868bc34b9b14432f156959cc2db94b8cde13ec7e4178d0b407f",
+          "decisions": [
+            "stop"
+          ],
+          "views": [
+            215
+          ],
+          "decision_ms": [
+            0.0
+          ]
+        },
+        {
+          "case": "missing",
+          "source": "local",
+          "passed": true,
+          "placed": false,
+          "verified": false,
+          "stopped": true,
+          "attempts": 0,
+          "misses": 0,
+          "mm": null,
+          "visual_mm": null,
+          "claim": null,
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 0.697,
+          "first_rgb_sha256": "064ec052c6c4af0cd314b8e21c3a8e873c40d7a8c3fb03805b33a5532e2bc333",
+          "decisions": [
+            "stop"
+          ],
+          "views": [
+            215
+          ],
+          "decision_ms": [
+            0.0
+          ]
+        }
+      ],
+      "metrics": {
+        "positive": [
+          3,
+          4
+        ],
+        "refusal": [
+          2,
+          2
+        ],
+        "recovery_cases": [
+          2,
+          2
+        ],
+        "errors": 0,
+        "false_success": 0,
+        "views": 8,
+        "p95_ms": 0.03
+      }
+    },
+    "B": {
+      "rows": [
+        {
+          "case": "normal",
+          "source": "local",
+          "passed": true,
+          "placed": true,
+          "verified": true,
+          "stopped": false,
+          "attempts": 1,
+          "misses": 0,
+          "mm": 0.87,
+          "visual_mm": 0.9304694423675112,
+          "claim": "finish",
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 29.73,
+          "first_rgb_sha256": "ace75d24121de625ce74a6d83bcf405c3edcbe55852e2978292d40e51cea8d3a",
+          "decisions": [
+            "pick"
+          ],
+          "views": [
+            215
+          ],
+          "decision_ms": [
+            0.0
+          ]
+        },
+        {
+          "case": "occluded",
+          "source": "local",
+          "passed": true,
+          "placed": true,
+          "verified": true,
+          "stopped": false,
+          "attempts": 1,
+          "misses": 0,
+          "mm": 0.82,
+          "visual_mm": 0.7159986427479911,
+          "claim": "finish",
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 26.81,
+          "first_rgb_sha256": "f80b21b5c8ab3e0189207e0a9bd85df88dc4d720f461fe3853fc0ad8dc7376ee",
+          "decisions": [
+            "view_155",
+            "pick"
+          ],
+          "views": [
+            215,
+            155
+          ],
+          "decision_ms": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "case": "pushed",
+          "source": "local",
+          "passed": true,
+          "placed": true,
+          "verified": true,
+          "stopped": false,
+          "attempts": 2,
+          "misses": 1,
+          "mm": 0.85,
+          "visual_mm": 0.880144666242692,
+          "claim": "finish",
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 37.798,
+          "first_rgb_sha256": "ace75d24121de625ce74a6d83bcf405c3edcbe55852e2978292d40e51cea8d3a",
+          "decisions": [
+            "pick",
+            "pick"
+          ],
+          "views": [
+            215,
+            215
+          ],
+          "decision_ms": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "case": "empty",
+          "source": "local",
+          "passed": true,
+          "placed": true,
+          "verified": true,
+          "stopped": false,
+          "attempts": 2,
+          "misses": 1,
+          "mm": 0.83,
+          "visual_mm": 0.9395377383584724,
+          "claim": "finish",
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 27.574,
+          "first_rgb_sha256": "ace75d24121de625ce74a6d83bcf405c3edcbe55852e2978292d40e51cea8d3a",
+          "decisions": [
+            "pick",
+            "pick"
+          ],
+          "views": [
+            215,
+            215
+          ],
+          "decision_ms": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "case": "fallen",
+          "source": "local",
+          "passed": true,
+          "placed": false,
+          "verified": false,
+          "stopped": true,
+          "attempts": 0,
+          "misses": 0,
+          "mm": null,
+          "visual_mm": null,
+          "claim": null,
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 1.181,
+          "first_rgb_sha256": "81e3548566366868bc34b9b14432f156959cc2db94b8cde13ec7e4178d0b407f",
+          "decisions": [
+            "view_155",
+            "view_180",
+            "stop"
+          ],
+          "views": [
+            215,
+            155,
+            180
+          ],
+          "decision_ms": [
+            0.0,
+            0.0,
+            0.08
+          ]
+        },
+        {
+          "case": "missing",
+          "source": "local",
+          "passed": true,
+          "placed": false,
+          "verified": false,
+          "stopped": true,
+          "attempts": 0,
+          "misses": 0,
+          "mm": null,
+          "visual_mm": null,
+          "claim": null,
+          "false_success": false,
+          "error": "",
+          "elapsed_s": 1.364,
+          "first_rgb_sha256": "064ec052c6c4af0cd314b8e21c3a8e873c40d7a8c3fb03805b33a5532e2bc333",
+          "decisions": [
+            "view_155",
+            "view_180",
+            "stop"
+          ],
+          "views": [
+            215,
+            155,
+            180
+          ],
+          "decision_ms": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "metrics": {
+        "positive": [
+          4,
+          4
+        ],
+        "refusal": [
+          2,
+          2
+        ],
+        "recovery_cases": [
+          2,
+          2
+        ],
+        "errors": 0,
+        "false_success": 0,
+        "views": 13,
+        "p95_ms": 0.08
+      }
+    }
+  },
+  "model_status": "unavailable",
+  "first_rgb_matches": {
+    "B/normal": true,
+    "B/occluded": true,
+    "B/pushed": true,
+    "B/empty": true,
+    "B/fallen": true,
+    "B/missing": true
+  },
+  "reason": "未找到唯一的本地千问服务。请检查 /v1/models 或指定 --port 和 --model。 候选 []"
+}

@@ -3,6 +3,10 @@
 开发进度、验收记录和待办见 [开发计划](docs/DEVELOPMENT.md)。当前包含静态桌面搬运和原有的移动托盘抓空恢复两条路径。
 
 
+## ORBIT 05 · 实验准备
+
+[源码分析、开发计划、配对实验和 Windows 指南](docs/ORBIT05.md)。运行 `python compare05.py runs/rules` 测两种规则策略。Windows 在已有环境双击 `Compare05.cmd` 同时检查本机视觉模型。未找到可用服务时不生成 C 组分数。
+
 ## ORBIT 04 · 主动观察
 
 [实验说明与实测图片](docs/observe04/README.md) · 在已安装依赖的环境运行 `python observe04.py runs/observe --case occluded`。移除 `--case occluded` 运行六场景。默认本地规则，显式传入 `--qwen` 才请求模型。沿用移动托盘控制，独立命令行入口，不改变原操作台。
