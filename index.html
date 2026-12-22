@@ -32,16 +32,9 @@
 <button class="primary big" id="autoBtn">抓取并放置</button>
 <div class="row" id="partial"><button data-op="approach">预对准</button><button data-op="pick">只抓取</button><button data-op="place">放入槽位</button></div>
 <button id="all" class="big">连续分拣全部</button>
-<small id="taskHint" hidden></small>
 <form id="phrase"><input id="text" aria-label="快捷指令" placeholder="试试「按黄蓝红分拣」" autocomplete="off"><button title="执行快捷指令">↵</button></form>
 </div>
 <div id="manual" hidden>
-<details id="jointPanel" hidden>
-<summary>关节直控 · J1 – J6（°）</summary>
-<div id="axes" class="grid"></div>
-<div class="row"><button id="readArm">读取角度</button><button class="primary" id="sendArm">执行关节目标</button></div>
-<small>绝对角度 · 仅仿真 · 无全路径避障</small>
-</details>
 <h4>末端微调 <span class="spacer"></span><select id="step"><option>2 mm</option><option selected>5 mm</option><option>20 mm</option></select></h4>
 <div class="grid" id="jog"></div>
 <h4>Quick Move <span class="spacer"></span>XYZ · mm</h4><div class="grid" id="coords"><input type="number" aria-label="X" value="330"><input type="number" aria-label="Y" value="260"><input type="number" aria-label="Z" value="136"></div>

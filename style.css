@@ -48,10 +48,3 @@ body.tracking #auto{gap:10px}body.tracking #caminfo{display:none}
 #recover span{color:#d2dae4;font-size:12px}
 @media(max-height:820px){body.tracking.qwen #phrase{display:flex}body.tracking.qwen .telemetry{display:none!important}}
 @media(max-width:880px){#recover{top:50px;font-size:11px;gap:1px;padding:5px 8px}#recover b{font-size:14px}#recover span{display:none}}
-
-#taskHint,#jointPanel small{color:var(--dim);font-size:12px;line-height:1.6}
-#jointPanel summary{cursor:pointer;color:var(--mint);font-size:14px}
-#axes{margin:12px 0;font:12px var(--mono)}
-#axes label{min-width:0}
-#axes code{color:var(--dim)}
-#axes input{margin-top:4px}
