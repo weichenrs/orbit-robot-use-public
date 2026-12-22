@@ -3,6 +3,19 @@
 
 本项目使用 MuJoCo 仿真，提供规则控制、静态搬运和抓空恢复示例。模型接口测试采用模拟响应。参见[跨设备同步](docs/SYNC.md)。本包不包含历史实验、录屏、模型权重或推理服务。
 
+## 开发入口
+
+新任务、分支和评审均在此公开仓库维护。先看 [研发队列 #8](https://github.com/weichenrs/orbit-robot-use-public/issues/8) 和 [迁移说明](docs/MIGRATION.md)。稳定版在 main，开发从 origin/dev 新建分支。使用 [同步脚本](docs/SYNC.md) 获取分支及讨论。
+
+要同时试用双罐堆叠和整句规划，可在干净工作区运行以下命令。
+
+~~~sh
+git fetch origin
+git switch --detach origin/integration/stack-studio
+~~~
+
+分别参考 [堆叠实验](https://github.com/weichenrs/orbit-robot-use-public/pull/40) 和 [规划操作台](https://github.com/weichenrs/orbit-robot-use-public/pull/41)。带载动作尚未通过验收，规划预览不会自动调用堆叠实验。
+
 ## 运行
 
 - Windows 下先准备根目录的 .venv 及依赖，再双击 Start.cmd。浏览器访问 [本机操作台](http://127.0.0.1:8767/)。启动器只使用现有隔离环境，源码包不含解释器和依赖。服务在没有页面和任务时暂停更新。同一端口只开一个实例，切换模型模式前先退出原进程。
