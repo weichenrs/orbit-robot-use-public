@@ -141,6 +141,12 @@ def control():
   if now()-due>.12:due=now()
   delay=due-now()
   if delay>0:time.sleep(delay)
+def web_asset(name):
+ # The optional software renderer in older branches lives beside studio.py.
+ if name == 'software.js' and not (ROOT/'web'/name).is_file():
+  return ROOT/name
+ return ROOT/'web'/name
+
 class HTTP(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
  def send(self,content,kind='application/json',code=200):
@@ -173,7 +179,7 @@ class HTTP(BaseHTTPRequestHandler):
   elif path in ('/','/style.css','/app.js','/three.js','/render.js'):
    name=path[1:] or 'index.html'
    kind='text/'+{'js':'javascript','css':'css','html':'html'}[name.split('.')[-1]]
-   self.send((ROOT/name).read_bytes(),kind+'; charset=utf-8')
+   self.send(web_asset(name).read_bytes(),kind+'; charset=utf-8')
   else:self.send(b'',code=404)
  def do_POST(self):
   if (self.headers.get('Host')!=HOST or self.headers.get('Origin')!=URL or self.headers.get('Content-Type')!='application/json' or self.path!='/action'):return self.send(b'',code=403)
