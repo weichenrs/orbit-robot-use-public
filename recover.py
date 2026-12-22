@@ -3,6 +3,7 @@ from track import *
 import planner, instance_lab, os
 
 class Recovery(Pursuit):
+ tap_force_n=.86  # Magnitude of each simulated pulse, in newtons.
  def __init__(self,model=False):
   self.model=model
   self.disturb='once'
@@ -144,7 +145,7 @@ class Recovery(Pursuit):
    # Simulated external tap at the base. Apply force and torque only, never edit pose/velocity.
    k=round((self.b.data.time-self.began)/.004)-75
    tapped=self.disturb=='twice' or (self.disturb=='once' and self.attempt==1)
-   a=.86*self.sign if tapped and 0<=k<320 and k%80<23 else 0
+   a=self.tap_force_n*self.sign if tapped and 0<=k<320 and k%80<23 else 0
    body=self.b.data.body(self.target)
    body.xfrc_applied[0]=a
    body.xfrc_applied[4]=-.031*a
