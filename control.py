@@ -3,8 +3,8 @@ import collections
 from robotd.robots.yam_station.scene import READY_Q, ARM_JOINTS
 from time import perf_counter as now
 CN={'red':'红','gold':'黄','blue':'蓝'}
-def new_layout():
- rng=np.random.default_rng()
+def new_layout(seed=None):
+ rng=np.random.default_rng(seed)
  points=np.array([[.38,.26],[.324,.354],[.324,.166]])+rng.uniform(-.009,.009,(3,2))
  rng.shuffle(points)
  return [tuple(row) for row in points]

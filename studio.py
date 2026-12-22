@@ -1,6 +1,8 @@
 from recover import *
 from joint_control import joint_state, start_joint_move
-from task_run import Task
+from task_run import Task, twin_scene, new_layout
+from can_pose import observe_cans, associate
+from instance_monitor import monitor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import queue,traceback,struct,webbrowser
 from threading import Thread, Event, Condition
@@ -24,12 +26,14 @@ def render_state(s):
  d=s.b.data
  names=list(colors)
  z=s.state()
+ s.tcp_xy=z['xyz'][:2]
+ z.update(twins=s.twins,poses=s.pose_rows,seed=s.seed,layout_m=s.layout)
  if not s.track:z['arm']=joint_state(s)
  if task is not None:z['active']=True
  z.update(mesh=[pose(d.geom_xpos[i],d.geom_xmat[i]) for i in indices],
           bodies=[pose(d.body(n).xpos,d.body(n).xmat) for n in names],
           wrist=pose(d.cam('left_wrist').xpos,d.cam('left_wrist').xmat),
-          detected=s.detected,vision=s.vision,pace=s.pace,batch=s.batch)
+          detected={} if s.twins else s.detected,vision=s.vision,pace=s.pace,batch=s.batch)
  return z
 def sense(b,angle,cans,track):
  f=look(b,angle)
@@ -46,7 +50,13 @@ def eyes():
    if b is s.b:
     if backup and s.active:s.backups+=1
     s.see(obs)
-    s.detected=det
+    if s.twins:
+     objects=observe_cans(f)
+     if not s.anchors and task is None:
+      try:s.anchors=associate(objects)
+      except ValueError:pass
+     monitor(s,objects,task,s.tcp_xy)
+    else:s.detected=det
     s.sight=stamp
     s.snapshot=(f,det,stamp)
     seen+=1
@@ -73,10 +83,29 @@ def control():
      raise ValueError('搬运任务进行中，请先停止')
     if s.batch and op in ('transfer','joint'):raise ValueError('请先停止分拣')
     if op=='reset':
-     with render_lock:s.submit(p)
+     twins=p.get('twins',s.twins)
+     if twins not in ('','left','right'):raise ValueError('未知实例布局')
+     if twins and (p.get('track',s.track) or not p.get('cans',s.cans)):raise ValueError('请选择静态罐场景')
+     with render_lock:
+      if twins and p.get('random'):
+       seed=p.get('seed',int(np.random.default_rng().integers(2**31)))
+       if type(seed)!=int or not 0<=seed<2**32:raise ValueError('布局种子无效')
+       s.layout=new_layout(seed)
+       s.seed=seed
+       p['random']=False
+      elif 'twins' in p or twins!=s.twins:
+       s.seed=None
+       s.layout=None
+      s.submit(p)
+      if twins or s.twins:s.angle=215
+      s.twins=twins
+      s.anchors={};s.pose_rows=[]
+      if twins:twin_scene(s,twins=='left')
      due=now()
+    elif s.twins and op in ('auto','sort','approach','pick','place'):
+     raise ValueError('双红罐场景请按位置下达搬运任务')
     elif op=='transfer':
-     task=Task(s,p.get('task'),model=s.model)
+     with render_lock:task=Task(s,p.get('task'),model=s.model,instances=bool(s.twins))
     elif op=='joint':
      start_joint_move(s,p.get('q_rad'))
     elif op=='sort':
@@ -101,7 +130,13 @@ def control():
     if task.phase=='planning':
      with render_lock:task.tick(s)
     elif task.tick(s):steps+=1
-    if task.phase=='complete':task=None
+    if task.phase=='complete':
+     if s.twins:
+      # Keep displaying the view which actually confirmed the placement.
+      with render_lock:
+       s.angle=task.record['view']
+       monitor(s,list(task.tracks.values()),None,s.tcp_xy)
+     task=None
    elif s.tick():steps+=1
    if active and not s.active and s.batch:
     if s.mode=='auto' and s.msg=='放置成功':s.submit(dict(op='home'))
@@ -202,6 +237,8 @@ if __name__=='__main__':
   raise
  task=None
  s=Recovery('--qwen' in sys.argv)
+ s.tcp_xy=[0,0]
+ s.twins='';s.seed=None;s.anchors={};s.pose_rows=[]
  s.vision=0;s.pace=0;s.batch=[];s.misses=0
  indices,mesh=assets(s.b.model)
  cond=Condition();commands=queue.Queue(8);render_lock=threading.Lock()

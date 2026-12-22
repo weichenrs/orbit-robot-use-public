@@ -2,12 +2,13 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Orbit Recover · 机械臂操作台</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
 <body><header><div class="brand"><svg viewBox="0 0 40 40" width="35" height="35" fill="none" stroke="currentColor" stroke-width="3.7"><circle cx="20" cy="20" r="14"/><ellipse cx="20" cy="20" rx="20" ry="6.3" transform="rotate(-36 20 20)"/></svg>ORBIT</div><span class="divider"></span><b>机械臂操作台</b><span class="muted tag">YAM &nbsp; / &nbsp; MuJoCo</span><div class="spacer"></div><span id="live">连接中</span><button id="lock">实时模式</button><button id="pause">Ⅱ　暂停</button><button id="reset">↺　重置</button></header>
 <main>
-<section><div class="bar"><div><small>WORKCELL &nbsp; / &nbsp; 03</small><select id="task" aria-label="任务"><option value="rail">抓空恢复</option><option value="cans">饮料罐分拣</option><option value="cube">方块移放</option></select></div><div class="spacer"></div><button id="shuffle">⇄　打乱布局</button><button id="record">⦿　录制</button></div>
+<section><div class="bar"><div><small>WORKCELL &nbsp; / &nbsp; 03</small><select id="task" aria-label="任务"><option value="rail">抓空恢复</option><option value="cans">饮料罐分拣</option><option value="right">双红罐 · 布局 A</option><option value="left">双红罐 · 布局 B</option><option value="cube">方块移放</option></select></div><div class="spacer"></div><button id="shuffle">⇄　打乱布局</button><button id="record">⦿　录制</button></div>
 <div class="stage"><canvas id="view"></canvas>
 <div id="wait">正在加载机械臂与物理场景…</div>
 <div class="cam-title"><i></i> 主视角 <span id="ft"></span></div>
 <div id="recover" hidden><small id="source"></small><b id="round"></b><span id="delta"></span></div><div id="radar"><div class="row"><span>托盘位置</span><b id="pos"></b><span id="velocity"></span></div><div id="ruler"><i id="tip"></i><i id="aim"></i></div><div class="row"><span id="turn"></span><span class="spacer"></span><span id="future"></span></div></div>
 <div id="preset"><button class="on">正面</button><button>侧面</button><button>俯视</button><button>全景</button></div>
+<span class="instance" id="can-1" hidden>can-1</span><span class="instance" id="can-2" hidden>can-2</span><span class="instance" id="can-3" hidden>can-3</span>
 <button class="aim" id="aim-red" aria-label="选择红色物体" hidden></button><button class="aim" id="aim-blue" aria-label="选择蓝色物体" hidden></button><button class="aim" id="aim-gold" aria-label="选择黄色物体" hidden></button>
 <div class="caminfo" id="caminfo">点击标记选取目标　·　拖拽旋转　·　滚轮缩放</div><span id="clock">00:00.00</span></div>
 <div class="lower">
@@ -23,6 +24,7 @@
 <div id="auto">
 <h4>目标物体 <span class="spacer"></span><span id="sense">RGB-D</span></h4>
 <div id="targets"><button data-name="red"><i></i>红色</button><button data-name="blue"><i></i>蓝色</button><button data-name="gold"><i></i>黄色</button></div>
+<div id="poses" hidden></div>
 <p id="position" class="digits"></p>
 <div id="settings">
 <h4>罐底扰动<span class="spacer"></span><small>切换后重置</small></h4>
