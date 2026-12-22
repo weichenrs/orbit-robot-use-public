@@ -89,3 +89,7 @@ bash start.sh --qwen
 在原有 --qwen 启动前设置 ORBIT_INSTANCE=1（PowerShell 用 $env:ORBIT_INSTANCE='1'，Bash 用 export ORBIT_INSTANCE=1）。先运行 python test_adapter.py 可用模拟响应验证编号 2、抓空重试及放置。取消该变量恢复旧流程。仅限本机仿真。
 
 首次选择向模型展示编号框，记录框、编号与 RGB-D 目标的对应关系。框内须恰有一个已识别的罐顶中心，复核时目标移动超过 12 像素则停止。仍依赖三色唯一目标，不支持同色多罐闭环。重试沿用原有颜色确认。Windows 模拟 HTTP 实测成功，真实模型准确率未验证。
+
+## 软件渲染
+
+运行 bash start.sh --software，在不支持 WebGL 的浏览器使用服务端渲染。
