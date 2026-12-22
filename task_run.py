@@ -8,7 +8,8 @@ from pathlib import Path
 import cv2
 import planner
 from can_pose import associate, observe_cans
-from control import Station, now
+from control import Station, now, new_layout
+from instance_monitor import monitor
 from joint_control import joint_state, start_transfer
 from task_plan import decide, recheck, split_goal
 from vision import detect, look
@@ -26,7 +27,8 @@ class Task:
                 or getattr(s, 'stage', '') or max(s.force) > .05):
             raise ValueError('请在空闲的饮料罐分拣场景启动')
         self.instances = instances
-        self.tracks = self.move = None
+        self.tracks = getattr(s, 'anchors', None) or None
+        self.move = None
         self.parts = split_goal(text, model)
         self.model, self.transport, self.out = model, transport, out
         source = ('mock' if transport is not None else 'model') if model else 'local'
@@ -47,7 +49,14 @@ class Task:
             path.write_bytes(cv2.imencode('.jpg', image)[1].tobytes())
         if self.instances:
             self.report['observations'].append(dict(step=self.index+1, view=angle, name=name, objects=det))
-            self.tracks = associate(det, self.tracks, self.move)
+            try:
+                self.tracks = associate(det, self.tracks, self.move)
+            except ValueError:
+                if name in ('before', 'check') and len(det) < 3:
+                    # Reacquire once at the same viewpoint. Never plan on cached pixels.
+                    return self.snapshot(s, name+'-retry', angle)
+                raise
+            s.anchors = self.tracks
             self.move = None
             det = self.tracks
         return image, det
@@ -134,6 +143,12 @@ class Task:
     def tick(self, s):
         # Freeze physics while waiting on network latency. Never wait in a motion.
         ran = s.tick() if self.phase in ('moving', 'returning') else False
+        if (ran and self.instances and self.out and self.phase in ('moving', 'returning')
+                and s.tickcount % 250 == 0):
+            _, objects = observe(s, instances=True)
+            reading = monitor(s, objects, self, s.state()['xyz'][:2])
+            self.record.setdefault('tracking', []).append(dict(tick=s.tickcount, phase=s.phase,
+                                                               **reading))
         self.advance(s)
         return ran
 
@@ -154,16 +169,19 @@ def twin_scene(s, swap=False):
             m.geom_rgba[i] = (.94, .12, .06, 1.)
 
 
-def run(text, out, model=False, transport=None, *, instances=False, twins=None):
+def run(text, out, model=False, transport=None, *, instances=False, twins=None, seed=None):
     out.mkdir(parents=True)
     s = Station()
     task = None
     report = dict(goal=text, verified=False)
     try:
+        if seed is not None:
+            s.layout = new_layout(seed)
+            s.reset()
         if twins:
             twin_scene(s, twins == 'left')
         task = Task(s, text, model, transport, out, instances or bool(twins))
-        task.report.update(twins=twins, instances=task.instances)
+        task.report.update(twins=twins, instances=task.instances, seed=seed, layout_m=s.layout)
         report = task.report
         while task.phase != 'complete':
             if s.tickcount > 15000 * len(task.parts):
@@ -193,7 +211,8 @@ if __name__ == '__main__':
     parser.add_argument('--qwen', action='store_true')
     parser.add_argument('--instances', action='store_true')
     parser.add_argument('--twins', choices=['left', 'right'])
+    parser.add_argument('--seed', type=int)
     args = parser.parse_args()
-    result = run(args.goal, args.out, args.qwen, instances=args.instances, twins=args.twins)
+    result = run(args.goal, args.out, args.qwen, instances=args.instances, twins=args.twins, seed=args.seed)
     print('PASS' if result['verified'] else 'STOP', args.out / 'result.json')
     raise SystemExit(0 if result['verified'] else 1)
