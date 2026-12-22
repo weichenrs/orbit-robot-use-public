@@ -40,6 +40,28 @@ python trial.py baseline-01
 3. ORBIT 走工具调用路线时参考 [RPent 适配器](https://github.com/RLinf/RUABench/tree/main/policy/agent/rpent)，用 PolicySpec 注册控制器命令。先做 dry-run，再连接一局。映射任务文本、带时间戳的观测、动作、技能回执和停止条件。评分真值仅供验收器使用。
 4. 先跑一个固定布局，核验重放、动作安全限制和时钟。若适配器不能复现基础抓放，或实时档持续触发基础设施判废，先修执行链路，暂停扩大测试。
 
+## 已完成的 CPU 预检
+
+2026-12-22，使用独立的 Python 3.11 环境和 [RUABench 9c16f67](https://github.com/RLinf/RUABench/tree/9c16f6705de67b7158529cf4c1173cfdc70cc189)。只读取配置所需的公开资产，未把资产复制到 ORBIT。
+
+- `ruabench list` 枚举出 73 项配置。在 warehouse 场景、种子 42 下，包裹、转台找球、套碗三项均通过官方 `--check-config` 检查，均能生成 RPent 的离线和实时控制器命令，共 6 组。
+- 官方 π₀.₅ 模拟服务返回 `ruabench.pi05.v1`，包含 7 个 Panda 关节和以米计的夹爪宽度，频率 20 Hz。该检查只读取接口元数据。
+- 预检使用官方参考策略。仍需编写 ORBIT 控制器适配，加载完整资产，在 GPU 上验证动作执行、时钟与评分。
+
+在已配置依赖和场景资产的 RUABench 仓库根目录复核。以下命令不在 ORBIT 环境中执行。
+
+```bash
+set -e
+python -m ruabench list
+for task in C-TR-01 CUP-SEARCH-01 W-U02; do
+  python -m ruabench run --task "$task" --scene warehouse --seed 42 --check-config
+  for mode in offline realtime; do
+    python -m ruabench eval agent rpent --task "$task" --scene warehouse \
+      --seed 42 --mode "$mode" --output "runs/preview-$task-$mode" --dry-run
+  done
+done
+```
+
 ## 建议的首轮对照
 
 冻结代码、模型版本、工具、提示、布局、种子和预算。比较同一模型直接调用与增加 ORBIT 复核和恢复两种策略，保持可用观测和动作权限一致。先选仓库场景、上述 3 项任务、各 5 个布局，跑离线和实时两档，共 3 × 5 × 2 × 2 = 60 局。仅作可行性试验。扩大到多场景、多基模前，把调试和留出布局分开。
