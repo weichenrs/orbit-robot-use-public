@@ -46,7 +46,7 @@ def sync(code):
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1",
                GIT_CONFIG_GLOBAL=os.devnull)
     run("git", "-C", str(code), "-c", "credential.helper=", "-c", "http.extraHeader=",
-        "fetch", "--refmap=", "--tags", remote, "+refs/heads/*:refs/remotes/origin/*",
+        "fetch", "--refmap=", "--no-prune", "--tags", remote, "+refs/heads/*:refs/remotes/origin/*",
         "+refs/pull/*/head:refs/orbit/pr/*", env=env)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
     dest = code.parent / (code.name + "-github") / stamp
