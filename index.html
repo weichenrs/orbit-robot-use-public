@@ -19,8 +19,16 @@
 </section>
 <aside>
 <div class="row"><h2>动作控制</h2><div class="spacer"></div><span id="count">0 / 3</span></div>
-<div id="tabs"><button class="on" id="modeName">视觉搬运</button><button>手动控制</button></div>
-<div id="auto">
+<div id="tabs"><button class="on">任务规划</button><button id="modeName">视觉搬运</button><button>手动控制</button></div>
+<section id="planPanel">
+<div class="row"><h4>中文任务</h4><span class="spacer"></span><button id="example">三罐示例</button></div>
+<textarea id="instruction" aria-label="完整任务" maxlength="100" rows="3" placeholder="输入整条指令，先检查执行顺序"></textarea>
+<button class="primary" id="preview">生成计划</button>
+<small id="planInfo" role="status">预览时机械臂保持待命</small>
+<ol id="steps"></ol>
+<button id="runPlan" hidden>确认执行桌面搬运</button>
+</section>
+<div id="auto" hidden>
 <h4>目标物体 <span class="spacer"></span><span id="sense">RGB-D</span></h4>
 <div id="targets"><button data-name="red"><i></i>红色</button><button data-name="blue"><i></i>蓝色</button><button data-name="gold"><i></i>黄色</button></div>
 <p id="position" class="digits"></p>
@@ -44,7 +52,7 @@
 </details>
 <h4>末端微调 <span class="spacer"></span><select id="step"><option>2 mm</option><option selected>5 mm</option><option>20 mm</option></select></h4>
 <div class="grid" id="jog"></div>
-<h4>Quick Move <span class="spacer"></span>XYZ · mm</h4><div class="grid" id="coords"><input type="number" aria-label="X" value="330"><input type="number" aria-label="Y" value="260"><input type="number" aria-label="Z" value="136"></div>
+<h4>末端目标 <span class="spacer"></span>XYZ · mm</h4><div class="grid" id="coords"><input type="number" aria-label="X" value="330"><input type="number" aria-label="Y" value="260"><input type="number" aria-label="Z" value="136"></div>
 <div class="row"><button id="here">读取当前位置</button><button id="move" class="primary">移动</button></div>
 <div class="row"><button id="open">张开</button><button id="close">闭合</button><button data-op="home">回初姿</button></div>
 </div>
