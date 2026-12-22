@@ -24,16 +24,7 @@ function railUI(running){
  $('partial').hidden=s.track
  $('text').placeholder=s.track?'试试「抓取蓝罐并放置」':'试试「按黄蓝红分拣」'
  $('recover').hidden=!s.track
- $('jointPanel').hidden=s.track
- $('taskHint').hidden=s.track||!s.cans
- if(!s.track){
-  if(s.cans){
-   $('text').placeholder='把画面最右边的罐子移到中央'
-   notify('taskHint',(s.planner==='Qwen'?'模型':'本地')+'搬运 · 左后 / 后中 / 右后 · 左侧 / 中央 / 右侧 · 左前 / 前中 / 右前')
-  }
-  s.arm.q_rad.forEach((q,i)=>notify('actual'+i,(q*180/Math.PI).toFixed(1)+'°'))
-  return
- }
+ if(!s.track)return
  if(s.planner==='Qwen')$('text').placeholder='交给 Qwen，例如「拿画面最右边的罐」'
  notify('source',s.planner==='Qwen'?'QWEN  /  模型决策':'LOCAL  /  规则决策')
  notify('round',s.misses>1?'重试用尽':s.done.length?'放置成功':s.misses===1&&s.attempt===1?'首次抓空':s.attempt?'第 '+s.attempt+' 次抓取':'等待指令')
@@ -156,29 +147,12 @@ $('move').onclick=()=>send('move',{mm:$$('#coords input').map(b=>Number(b.value)
 for(let d of [1,-1])for(let i=0;i<3;i++){
  let b=document.createElement('button');b.textContent='XYZ'[i]+(d>0?' ＋':' －');b.onclick=()=>send('jog',{mm:[0,1,2].map(j=>j===i?d*parseInt($('step').value):0)});$('jog').append(b)
 }
-for(let i=0;i<6;i++){
- const label=document.createElement('label')
- label.innerHTML='J'+(i+1)+' <code id="actual'+i+'"></code><input type="number" step="0.1" aria-label="J'+(i+1)+' 目标角度">'
- $('axes').append(label)
-}
-$('readArm').onclick=()=>$$('#axes input').forEach((b,i)=>{
- b.value=(s.arm.q_rad[i]*180/Math.PI).toFixed(3)
-})
-$('sendArm').onclick=()=>{
- const target=$$('#axes input').map(b=>b.valueAsNumber*Math.PI/180)
- if(!target.every(Number.isFinite))return tip('请先读取角度并填写所有关节目标')
- send('joint',{q_rad:target})
-}
 $('phrase').onsubmit=e=>{
  e.preventDefault()
  let t=$('text').value.trim(),order=Array.from(new Set([...t].map(l=>({红:'red',蓝:'blue',黄:'gold'})[l]).filter(Boolean)))
  if(/停下|停止|取消/.test(t))send('stop')
  else if(/暂停|继续/.test(t)){if(s.paused===t.includes('继续'))send('pause')}
- else if(/^机械臂复位$|^复位$/.test(t))send('home')
- else if(!s.track&&s.cans&&!/^(按[红黄蓝]{3}分拣|全部分拣|分拣全部|放下|放入|(?:抓起|只抓|拿起|分拣)?[红黄蓝]色?罐?)$/.test(t)){
-  send('transfer',{task:t})
-  return
- }
+ else if(/复位/.test(t))send('home')
  else if(s.track&&s.planner==='Qwen'&&t)send('auto',{task:t.slice(0,100)})
  else if(/全部|所有|全分/.test(t)||order.length===3)send('sort',{order:[...order,...names.filter(n=>!order.includes(n))]})
  else if(order.length===1){choose(order[0]);send(/只抓|拿起|抓起/.test(t)?'pick':'auto',{color:chosen})}
