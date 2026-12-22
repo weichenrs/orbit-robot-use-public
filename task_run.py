@@ -7,30 +7,27 @@ from pathlib import Path
 
 import cv2
 import planner
-from can_pose import associate, observe_cans
 from control import Station, now
 from joint_control import joint_state, start_transfer
 from task_plan import decide, recheck, split_goal
 from vision import detect, look
 
 
-def observe(s, angle=215, instances=False):
+def observe(s, angle=215):
     frame = s.b._on_render_thread(look, s.b, angle)
-    return cv2.cvtColor(frame.rgb, cv2.COLOR_RGB2BGR), (observe_cans(frame) if instances else detect(frame, True))
+    return cv2.cvtColor(frame.rgb, cv2.COLOR_RGB2BGR), detect(frame, True)
 
 
 class Task:
     """Only planning runs in a worker. The control thread owns all physics and motion."""
-    def __init__(self, s, text, model=False, transport=None, out=None, instances=False):
+    def __init__(self, s, text, model=False, transport=None, out=None):
         if (not s.cans or getattr(s, 'track', False) or s.active or s.paused
                 or getattr(s, 'stage', '') or max(s.force) > .05):
             raise ValueError('请在空闲的饮料罐分拣场景启动')
-        self.instances = instances
-        self.tracks = self.move = None
         self.parts = split_goal(text, model)
         self.model, self.transport, self.out = model, transport, out
         source = ('mock' if transport is not None else 'model') if model else 'local'
-        self.report = dict(goal=text, source=source, observations=[], steps=[], verified=False)
+        self.report = dict(goal=text, source=source, steps=[], verified=False)
         self.phase = 'observe'
         self.future = None
         self.index = 0
@@ -41,15 +38,10 @@ class Task:
         self.phase = 'cancelled'
 
     def snapshot(self, s, name, angle=215):
-        image, det = observe(s, angle, self.instances)
+        image, det = observe(s, angle)
         if self.out:
             path = self.out / f'{self.index + 1}-{name}.jpg'
             path.write_bytes(cv2.imencode('.jpg', image)[1].tobytes())
-        if self.instances:
-            self.report['observations'].append(dict(step=self.index+1, view=angle, name=name, objects=det))
-            self.tracks = associate(det, self.tracks, self.move)
-            self.move = None
-            det = self.tracks
         return image, det
 
     def advance(self, s):
@@ -85,12 +77,6 @@ class Task:
             s.log(f"框 {self.plan['number']} → {self.plan['region']}", target=key, dest_mm=dest)
             s.detected, s.sight = current, now()
             self.record['trajectory'] = start_transfer(s, key, dest)
-            if self.instances:
-                # Motion is already queued. Bind the contact scorer only, never the IK input.
-                body = score_body(s, current[key]['xyz'])
-                s.target = body
-                self.record['audit_body'] = body
-                self.move = key, dest
             self.phase = 'moving'
         elif self.phase == 'moving' and not s.active:
             self.record.update(outcome=s.phase, error_mm=s.goal, stable_steps=s.stable,
@@ -106,12 +92,7 @@ class Task:
             key = self.plan['key']
             dest = self.record['trajectory']['dest_mm']
             for angle in (215, 155, 180):
-                try:
-                    _, det = self.snapshot(s, f'after-{angle}', angle)
-                except ValueError:
-                    if angle == 180:
-                        raise
-                    continue
+                _, det = self.snapshot(s, f'after-{angle}', angle)
                 if key in det:
                     break
             if key not in det:
@@ -138,32 +119,13 @@ class Task:
         return ran
 
 
-def score_body(s, xyz):
-    hits = [name for name in set(s.ids.values())
-            if math.dist(s.b.object_pose(name)[:2, 3]*1000, xyz[:2]) < 10]
-    if len(hits) != 1:
-        raise ValueError('无法确定物理验收对象')
-    return hits[0]
-
-
-def twin_scene(s, swap=False):
-    # Change only appearance. Body names remain private to the physical scorer.
-    m = s.b.model
-    for i in range(m.ngeom):
-        if m.body(m.geom_bodyid[i]).name == ('gold' if swap else 'blue'):
-            m.geom_rgba[i] = (.94, .12, .06, 1.)
-
-
-def run(text, out, model=False, transport=None, *, instances=False, twins=None):
+def run(text, out, model=False, transport=None):
     out.mkdir(parents=True)
     s = Station()
     task = None
     report = dict(goal=text, verified=False)
     try:
-        if twins:
-            twin_scene(s, twins == 'left')
-        task = Task(s, text, model, transport, out, instances or bool(twins))
-        task.report.update(twins=twins, instances=task.instances)
+        task = Task(s, text, model, transport, out)
         report = task.report
         while task.phase != 'complete':
             if s.tickcount > 15000 * len(task.parts):
@@ -191,9 +153,7 @@ if __name__ == '__main__':
     parser.add_argument('goal')
     parser.add_argument('out', type=Path)
     parser.add_argument('--qwen', action='store_true')
-    parser.add_argument('--instances', action='store_true')
-    parser.add_argument('--twins', choices=['left', 'right'])
     args = parser.parse_args()
-    result = run(args.goal, args.out, args.qwen, instances=args.instances, twins=args.twins)
+    result = run(args.goal, args.out, args.qwen)
     print('PASS' if result['verified'] else 'STOP', args.out / 'result.json')
     raise SystemExit(0 if result['verified'] else 1)

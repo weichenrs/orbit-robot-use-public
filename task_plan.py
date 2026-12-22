@@ -18,8 +18,7 @@ ALIASES = {'中心': '中央', '中间': '中央', '左边': '左侧', '右边':
            '左': '左侧', '右': '右侧', '前面': '前中', '后面': '后中'}
 COMMAND = re.compile(
     r'(?:请)?(?:把|将)?(?:画面中?|图中)?(?:的)?'
-    r'(?P<source>最[左右](?:侧|边|面)?|中间)?(?:的)?(?:那[只个])?'
-    r'(?P<color>[红黄蓝]色?)?(?:的)?(?:饮料)?罐子?'
+    r'(?P<source>[红黄蓝]色?|最[左右](?:侧|边|面)?|中间)(?:的)?(?:那[只个])?(?:饮料)?罐子?'
     r'(?:移动|移|搬|放置|放|送)(?:到|至|在|入)(?:桌面|桌子|工作台)?(?:的)?'
     r'(?P<region>' + '|'.join([*REGIONS, *ALIASES]) + r')(?:方|区域|位置)?[。！]?'
 )
@@ -35,10 +34,7 @@ def split_goal(text, model):
     for part in parts:
         if re.search(r'不要|禁止|别把|不能|不许|不准|无需|同时|叠|倒水|冰箱|全部|所有|两个|两只|停止|取消', part):
             raise ValueError('只支持逐个搬运桌面直立罐')
-        match = COMMAND.fullmatch(part)
-        if match and not (match['source'] or match['color']):
-            raise ValueError('目标不明确')
-        if not model and not match:
+        if not model and not COMMAND.fullmatch(part):
             raise ValueError('指令不明确，请指定一个罐和桌面区域，例如把蓝罐移到中央')
     return parts
 
@@ -46,8 +42,8 @@ def split_goal(text, model):
 def bind(image, detections):
     """Never accept a merged color centroid, missing can or ambiguous box."""
     boxes = instance_lab.propose(image)
-    if len(boxes) != 3 or len(detections) != 3:
-        raise ValueError('需要三个独立且可见的直立罐')
+    if len(boxes) != 3 or set(detections) != set(COLORS.values()):
+        raise ValueError('需要三个独立且可见的异色直立罐')
     keys = [instance_lab.resolve_instance(str(i), boxes, detections) for i in range(1, 4)]
     if set(keys) != set(detections):
         raise ValueError('候选框和深度定位无法一一对应')
@@ -56,18 +52,15 @@ def bind(image, detections):
 
 def local_intent(match, detections):
     source = match['source']
-    color = match['color']
-    candidates = [k for k, obj in detections.items()
-                  if not color or obj.get('color', k) == COLORS[color[0]]]
-    if not candidates or (not source and len(candidates) != 1):
-        raise ValueError('颜色缺失或目标不唯一，请指定左右位置')
-    order = sorted(candidates, key=lambda k: detections[k]['uv'][0])
-    if source == '中间' and len(order) != 3:
-        raise ValueError('中间位置不明确')
-    key = order[1 if source == '中间' else -1 if source and '右' in source else 0]
-    if any(abs(detections[key]['uv'][0] - detections[k]['uv'][0]) < 6
-           for k in order if k != key):
-        raise ValueError('目标左右关系不明确')
+    if source[0] in COLORS:
+        key = COLORS[source[0]]
+    else:
+        order = sorted(detections, key=lambda k: detections[k]['uv'][0])
+        idx = 1 if source == '中间' else (0 if '左' in source else 2)
+        key = order[idx]
+        if any(abs(detections[key]['uv'][0] - detections[k]['uv'][0]) < 6
+               for k in order if k != key):
+            raise ValueError('目标左右关系不明确')
     return key, ALIASES.get(match['region'], match['region'])
 
 
