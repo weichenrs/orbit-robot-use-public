@@ -1,5 +1,9 @@
 # ORBIT 开发计划与接手清单
 
+当前按[近期开发与实验计划](EXPERIMENT_PLAN.md)和 [Epic #8](https://github.com/weichenrs/orbit-robot-use-public/issues/8) 接手。优先从 #10 真实模型或 #30 离线评测进入，#22 在回执合同冻结后接续。先核对暂停记录及在制 PR。以下保留当时的实验条件和待办，状态以 GitHub 为准。
+
+## 历史基线
+
 更新于 2026-12-18。[PR #11](https://github.com/weichenrs/orbit-robot-use-public/pull/11) 已合入 `dev`，本轮分支 `feat/rgbd-can-instances` 基于 `迁移前版本`。从 [开发 PR 列表](https://github.com/weichenrs/orbit-robot-use-public/pulls?q=is%3Apr+base%3Adev) 核对评审进度。
 
 当前目标是在 MuJoCo 桌面上根据一句话选择物体与落点，完成搬运并给出可复核的结果。操作台和命令行共用执行器。只接仿真，不连接真机。
