@@ -7,6 +7,8 @@
 
 新任务、分支和评审均在此公开仓库维护。先看 [研发队列 #8](https://github.com/weichenrs/orbit-robot-use-public/issues/8) 和 [迁移说明](docs/MIGRATION.md)。稳定版在 main，开发从 origin/dev 新建分支。使用 [同步脚本](docs/SYNC.md) 获取分支及讨论。
 
+[开发与研究实施方案](docs/IMPLEMENTATION_PLAN.md) 串起真实模型接入、抓空恢复、失败经验迁移与开放复现，列出各阶段的依赖、验收命令和回滚条件。
+
 要同时试用双罐堆叠和整句规划，可在干净工作区运行以下命令。
 
 ~~~sh
