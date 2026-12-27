@@ -14,8 +14,16 @@
 | [ACT 20k](https://huggingface.co/AmberHyunKIM/act_libero_goal_task0_20k) | Goal 0 | 8/10 | 卡片 6/10。本机第 4、5 局失败 |
 | [SmolVLA](https://huggingface.co/lerobot/smolvla_libero) | Spatial 2、5 | 3/3、2/3 | 与旧实验同题，第二题第 3 局失败。小样本，不推断全套件 |
 | SmolVLA | Goal 0 | 10/10 | 使用同一抽屉任务的十局设置，不代表整个 Goal |
+| [X-VLA](https://huggingface.co/lerobot/xvla-libero) | Goal 0–9、Spatial 2 和 5 | 10/10、2/2 | 各题一局，绝对控制，800 步上限 |
+| [Diffusion Policy](https://huggingface.co/iFaz/diffusion-libero_goal-seed3-15000) | Goal 0–9 | 0/10 | 与卡片同为零。批大小有差异，不据此否定整个方法 |
 
 另做过四个单局冒烟，Goal 0 上 ACT 100k、SmolVLA、X-VLA 成功，Diffusion Policy 失败。冒烟不计入表格或逐局 CSV。这里复现的是已训练策略的评测，没有从头训练，也没有复现整篇论文的全套得分。
+
+## 复现检查
+
+逐局复核前先检查官方进程是否正常结束，是否出现权重缺失或多余、异常回溯。复核脚本拒绝缺局、重复局、奖励与成功标记不符，以及逐局推算与上游汇总不符的结果。五套离线配置已从原始下载文件重新生成并与实跑配置对照，除本地路径前缀外一致。另对照独立安装副本，确认评测入口、环境工厂、LIBERO 适配器和四个策略的模型实现文件相同。
+
+抽查 ACT 留在本机的评测视频，外部相机画面为 256×256。两次运行前四局首帧的平均绝对像素差约为 0.86–1.12，之后约 2.91–4.14。第 4 局恰好是两种 ACT 首次出现不同终止结果的地方。视频有损，像素差只能提示可能的初态错位，不能单独证明状态不同。以后做同策略配对时，应在动作发出前单独核对实际初态，保留原版结果。
 
 ## 每项复现的边界
 
@@ -68,7 +76,7 @@ export HF_HUB_OFFLINE=1
 
 ### 评测
 
-先运行到 smol10 即可复核首批 36 局。后续批次在完成后单独入表。
+先运行到 smol10 可复核首批 36 局。运行到 xgoalb 合计 58 局。
 
 ~~~bash
 R="$B/runs"
@@ -85,4 +93,4 @@ python external_report.py "$R/act100" "$R/act20" "$R/spatial" "$R/smol10" \
   "$R/xspatial" "$R/diffgoal" "$R/xgoal" "$R/xgoalb" > "$B/reproduction.csv"
 ~~~
 
-每次使用新目录。核对本地 manifest.json、local.log、eval_info.json 和视频。缺失权重、进程异常、缺局或重复局需单独记录，不能计作策略失败。不要上传原始日志、视频、权重或本地配置。对照 CSV 不包含路径。若不同机器结果不一致，先核对模型摘要、预处理、依赖版本、终止条件和实际初态，再讨论原因。
+同一次调用使用的任务编号和分组也要保留。评测器每个进程设置一次随机种子，改变任务分组可能影响后续采样。显存紧张时减少单次创建的环境数，并记录分组差异。每次使用新目录。核对本地 manifest.json、local.log、eval_info.json 和视频。缺失权重、进程异常、缺局或重复局需单独记录，不能计作策略失败。不要上传原始日志、视频、权重或本地配置。对照 CSV 不包含路径。若不同机器结果不一致，先核对模型摘要、预处理、依赖版本、终止条件和实际初态，再讨论原因。

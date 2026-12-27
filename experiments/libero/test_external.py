@@ -102,3 +102,14 @@ class ExternalTests(unittest.TestCase):
                     check_log(log)
             log.write_bytes(b"INFO End of eval\n")
             check_log(log)
+
+    def test_long_suite_keeps_upstream_action_modes(self):
+        for policy in ("xvla", "smol"):
+            args = arguments(
+                policy, Path("weights"), Path("run"), "libero_10", [0, 1], 1
+            )
+            self.assertIn("--env.task=libero_10", args)
+            self.assertEqual("--env.control_mode=absolute" in args, policy == "xvla")
+        for policy in ("20k", "100k", "diffusion"):
+            with self.assertRaises(ValueError):
+                arguments(policy, Path("weights"), Path("run"), "libero_10", [0], 1)
