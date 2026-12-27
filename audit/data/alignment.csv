@@ -1,0 +1,5 @@
+source,rows,matched_field,mismatches,shifted_rows,shifted_mismatches
+partial,136950,obs,0,136337,1557
+complete,3680,obs,0,3661,76
+mixed,136950,obs,0,136337,1597
+can,19795,next_obs,0,19795,100
