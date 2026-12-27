@@ -27,8 +27,13 @@ def replay_one(w, f):
     for i in range(e["decisions"] + 1):
         for j, c in enumerate(CAMS):
             original = np.array(Image.open(f / f"{i:02}-{j}.png"))
-            equal = np.array_equal(w.obs[c + "_image"][::-1], original)
-            assert equal, (f.name, i, j, "RGB replay mismatch")
+            replayed = w.obs[c + "_image"][::-1]
+            if not np.array_equal(replayed, original):
+                delta = np.abs(replayed.astype(np.int16) - original)
+                raise ValueError(
+                    f"{f.name} frame {i} camera {j} RGB replay mismatch: "
+                    f"{np.count_nonzero(delta)} channel values, max delta {delta.max()}"
+                )
             matches += 1
         if i == e["decisions"]:
             break

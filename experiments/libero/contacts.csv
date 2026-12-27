@@ -1,0 +1,9 @@
+episode,steps,any_pad,both_pads,closing_both,max_rise_mm,min_eef_origin_mm
+s03-i00-base,220,0,0,0,5.17,95.32
+s03-i00-orbit,220,172,0,0,12.95,83.76
+s06-i00-base,220,0,0,0,0.0,277.46
+s06-i00-orbit,220,0,0,0,0.0,254.96
+s03-i01-base,220,40,9,0,12.67,30.32
+s03-i01-orbit,220,0,0,0,0.0,50.72
+s06-i01-base,220,0,0,0,0.0,226.03
+s06-i01-orbit,220,0,0,0,0.0,281.55

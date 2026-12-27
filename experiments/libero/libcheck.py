@@ -10,12 +10,12 @@ import numpy as np
 from libagent import packet, parse
 
 
-def verify_act(r, file):
+def verify_act(r, file, decode=parse):
     a = r["action"]
     try:
-        raw = parse(r["raw"])
-    except ValueError:
-        assert a["tool"] == "rejected" and not r["steps"]
+        raw = decode(r["raw"])
+    except (ValueError, TypeError) as exc:
+        assert a == {"tool": "rejected", "reason": str(exc)} and not r["steps"]
         return
     assert all(a[k] == v for k, v in raw.items())
     if a["tool"] == "finish":
@@ -58,8 +58,17 @@ def audit(root):
     )
     for src, h in plan["source"].items():
         assert sha(source / src) == h
-    build = packet
-    if plan.get("experiment") == "receipts":
+    build, decode = packet, parse
+    reference_mode = plan.get("experiment") == "reference"
+    if reference_mode:
+        import reference
+
+        build, decode = reference.inputs, reference.decode
+        assert plan["cases"] == [[2, 13], [5, 13]]
+        assert plan["system"] == reference.INSTRUCTION
+        assert plan["order"] == [["base", "orbit"], ["orbit", "base"]]
+        assert plan["decision_limit"] == 22 and "reference.py" in plan["source"]
+    elif plan.get("experiment") == "receipts":
         from feedback import feedback_packet
 
         build = feedback_packet
@@ -67,6 +76,8 @@ def audit(root):
         assert plan["order"] == [["base", "orbit"], ["orbit", "base"]]
         assert plan["decision_limit"] == 22
         assert "feedback.py" in plan["source"]
+    elif "experiment" in plan:
+        raise ValueError("Unknown protocol")
     data = []
     for tid, j in plan["cases"]:
         pair = []
@@ -87,11 +98,11 @@ def audit(root):
                 if i == e["decisions"]:
                     break
                 r = read(f / f"{i:02}-decision.json")
-                verify_act(r, f / f"{i:02}-depth.npz")
+                verify_act(r, f / f"{i:02}-depth.npz", decode)
                 assert r["parts"] == build(a["goal"], hist, r["robot"], mode, i)
                 assert r["robot"] == (a["robot"] if not hist else hist[-1]["after"])
                 assert len([s for s in r["parts"] if s["type"] == "img"]) == (
-                    2 if i == 0 else 4
+                    (1 if i == 0 else 2) if reference_mode else (2 if i == 0 else 4)
                 )
                 assert len(r["steps"]) <= 10
                 for step in r["steps"]:
