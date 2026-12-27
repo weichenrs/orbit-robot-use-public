@@ -17,7 +17,7 @@ def write(f, v):
     )
 
 
-def run(client, w, folder, mode, j, limit):
+def run(client, w, folder, mode, j, limit, build=packet):
     from libworld import np, project
 
     folder.mkdir()
@@ -36,7 +36,7 @@ def run(client, w, folder, mode, j, limit):
     t0 = time.monotonic()
     stop = "budget"
     for turn in range(limit):
-        pieces = packet(w.goal, history, robot, mode, turn)
+        pieces = build(w.goal, history, robot, mode, turn)
         t = time.monotonic()
         reply = infer(client, folder, pieces)
         elapsed = round(time.monotonic() - t, 3)
@@ -101,7 +101,9 @@ def run(client, w, folder, mode, j, limit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["probe", "ground", "pilot", "pairs"])
+    parser.add_argument(
+        "mode", choices=["probe", "ground", "pilot", "pairs", "receipts"]
+    )
     parser.add_argument(
         "--profile",
         required=True,
@@ -145,6 +147,16 @@ def main():
             ["base", "orbit"],
         ],
     }
+    build = packet
+    if args.mode == "receipts":
+        from feedback import feedback_packet
+
+        build = feedback_packet
+        cases = [(2, 10), (5, 10)]
+        plan.update(experiment="receipts", cases=cases, order=plan["order"][:2])
+        plan["source"]["feedback.py"] = hashlib.sha256(
+            (HERE / "feedback.py").read_bytes()
+        ).hexdigest()
     write(out / "plan.json", plan)
     for idx, (task, j) in enumerate(cases):
         initial = None
@@ -152,7 +164,7 @@ def main():
             w = World(task)
             try:
                 sub = out / f"s{task + 1:02}-i{j:02}-{mode}"
-                row = run(client, w, sub, mode, j, plan["decision_limit"])
+                row = run(client, w, sub, mode, j, plan["decision_limit"], build)
                 key = row["initial"] + [
                     hashlib.sha256((sub / f"00-{k}.png").read_bytes()).hexdigest()
                     for k in (0, 1)

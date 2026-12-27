@@ -58,6 +58,15 @@ def audit(root):
     )
     for src, h in plan["source"].items():
         assert sha(source / src) == h
+    build = packet
+    if plan.get("experiment") == "receipts":
+        from feedback import feedback_packet
+
+        build = feedback_packet
+        assert plan["cases"] == [[2, 10], [5, 10]]
+        assert plan["order"] == [["base", "orbit"], ["orbit", "base"]]
+        assert plan["decision_limit"] == 22
+        assert "feedback.py" in plan["source"]
     data = []
     for tid, j in plan["cases"]:
         pair = []
@@ -79,7 +88,7 @@ def audit(root):
                     break
                 r = read(f / f"{i:02}-decision.json")
                 verify_act(r, f / f"{i:02}-depth.npz")
-                assert r["parts"] == packet(a["goal"], hist, r["robot"], mode, i)
+                assert r["parts"] == build(a["goal"], hist, r["robot"], mode, i)
                 assert r["robot"] == (a["robot"] if not hist else hist[-1]["after"])
                 assert len([s for s in r["parts"] if s["type"] == "img"]) == (
                     2 if i == 0 else 4
