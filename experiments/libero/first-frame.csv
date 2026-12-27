@@ -1,0 +1,9 @@
+case,mode,valid,hit,distance_px
+s03-i02,action,1,0,11.4
+s03-i02,locate,1,1,0.0
+s03-i03,action,0,0,
+s03-i03,locate,1,1,0.0
+s06-i02,action,1,0,124.5
+s06-i02,locate,1,0,115.0
+s06-i03,action,0,0,
+s06-i03,locate,1,0,104.7

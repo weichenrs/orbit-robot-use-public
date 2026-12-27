@@ -1,0 +1,5 @@
+episode,success,decisions,steps,point,close,invalid,tokens,first_difference,first_distance,target_hits,repeated,longest_same_command,gripper_pixels,any_pad,both_pads,closing_both,max_rise_mm,min_eef_origin_mm
+s03-i13-base,0,22,200,1,20,2,57374,2,0.0,1,17,13,0,0,0,0,0.0,138.48
+s03-i13-orbit,0,22,220,1,22,0,59144,2,0.0,1,1,2,0,0,0,0,3.95,35.0
+s06-i13-base,0,22,220,0,22,0,57563,,,0,12,7,0,0,0,0,0.0,193.02
+s06-i13-orbit,0,22,220,0,22,0,57563,,,0,12,7,0,0,0,0,0.0,193.02
