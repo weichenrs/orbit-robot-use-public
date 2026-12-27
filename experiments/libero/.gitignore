@@ -3,6 +3,8 @@
 !*.py
 !README.md
 !COMPANY.md
+!PERCEPTION.md
+!perception.csv
 !RESULTS.md
 !requirements.txt
 !baseline.csv

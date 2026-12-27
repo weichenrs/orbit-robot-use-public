@@ -2,7 +2,7 @@
 
 **到另一台机器复测时，先看[可直接复制给 Codex 的公司端指令](COMPANY.md)。**
 
-目标是比较同一视觉模型在相同初态和预算下，加入动作复查后能否完成更多原始任务。[当前结果和限制](RESULTS.md) · [配对汇总](baseline.csv) · [新初态定位诊断](first-frame.csv)
+目标是比较同一视觉模型在相同初态和预算下，加入动作复查后能否完成更多原始任务。[当前结果和限制](RESULTS.md) · [配对汇总](baseline.csv) · [新初态定位诊断](first-frame.csv) · [独立检测与自由报点对照](PERCEPTION.md)
 
 先做四图预检与首帧定位，再决定是否跑完整配对。全程只控制公开 Panda 仿真。服务必须接受 OpenAI 兼容的 Chat Completions、PNG data URL、多张图片与 JSON 对象输出。无需部署机器人硬件。
 

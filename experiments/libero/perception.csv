@@ -1,0 +1,9 @@
+case,candidates,target_center_available,target_center_labels,free,free_tokens,choice,choice_tokens,unlabelled,unlabelled_tokens
+s03-i04,8,1,bowl,target,2202,target,2505,target,2450
+s06-i04,7,1,cup,same_class_other,2205,same_class_other,2466,same_class_other,2419
+s03-i05,8,1,bowl,target,2203,target,2505,target,2450
+s06-i05,4,0,,other,2204,same_class_other,2362,same_class_other,2335
+s03-i06,7,1,bowl,target,2203,target,2468,target,2419
+s06-i06,8,1,cup,other,2205,same_class_other,2500,same_class_other,2446
+s03-i07,8,1,bowl,target,2202,target,2504,target,2449
+s06-i07,7,1,bowl,other,2205,same_class_other,2467,same_class_other,2419
