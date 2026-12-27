@@ -2,6 +2,7 @@
 !.gitignore
 !*.py
 !README.md
+!COMPANY.md
 !RESULTS.md
 !requirements.txt
 !baseline.csv
