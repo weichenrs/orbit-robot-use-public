@@ -1,0 +1,14 @@
+*
+!.gitignore
+!*.py
+!README.md
+!RESULTS.md
+!requirements.txt
+!baseline.csv
+!first-frame.csv
+!.gitattributes
+.local/
+.venv/
+runs/
+LIBERO-*/
+__pycache__/
