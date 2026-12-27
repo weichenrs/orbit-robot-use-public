@@ -1,5 +1,6 @@
 """Contract tests with no models, simulation or downloads."""
 
+import csv
 import sys
 import unittest
 from pathlib import Path
@@ -7,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from external import MODELS, arguments, extract
-from external_report import check_log, rows, video_length
+from external_report import FIELDS, check_log, rows, video_length
 
 
 class ExternalTests(unittest.TestCase):
@@ -144,3 +145,32 @@ class ExternalTests(unittest.TestCase):
             arguments(
                 "diffusion", Path("weights"), Path("out"), "libero_object", [0], 1
             )
+
+    def test_published_coverage_is_complete_and_unique(self):
+        file = Path(__file__).with_name("external.csv")
+        expected = set()
+        for key in ("100k", "20k"):
+            expected.update((key, "libero_goal", 0, i) for i in range(10))
+        for suite in ("libero_goal", "libero_spatial", "libero_object", "libero_10"):
+            for key in ("smol", "xvla"):
+                expected.update((key, suite, i, 0) for i in range(10))
+        expected.update(("diffusion", "libero_goal", i, 0) for i in range(10))
+        expected.update(("smol", "libero_goal", 0, i) for i in range(1, 10))
+        expected.update(
+            ("smol", "libero_spatial", idx, i) for idx in (2, 5) for i in (1, 2)
+        )
+        with file.open(encoding="utf8", newline="") as stream:
+            data = csv.reader(stream)
+            self.assertEqual(next(data), [*FIELDS, "video_frames"])
+            for key, suite, idx, i, seed, win, reward, frames in data:
+                expected.remove((key, suite, int(idx), int(i)))
+                self.assertEqual(seed, "142" if key == "xvla" else "1000")
+                self.assertIn(win, ("0", "1"))
+                self.assertEqual(float(reward), int(win))
+                limit = (
+                    800
+                    if key == "xvla"
+                    else {"libero_10": 520, "libero_goal": 300}.get(suite, 280)
+                )
+                self.assertTrue(0 < int(frames) <= limit)
+        self.assertFalse(expected)

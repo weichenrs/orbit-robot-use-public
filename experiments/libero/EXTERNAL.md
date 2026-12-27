@@ -1,10 +1,17 @@
 # 先复现外部策略 · LIBERO
 
+共复测四种方法、五份公开策略权重，保留 123 局正式结果。SmolVLA 与 X-VLA 都覆盖了四个套件的 40 个任务。下表每题只取首局，使用各自的公开评测设置，供后续复测核对。
+
+| 策略 | Spatial | Object | Goal | LIBERO-10 |
+|---|---:|---:|---:|---:|
+| SmolVLA | 10/10 | 10/10 | 8/10 | 6/10 |
+| X-VLA | 10/10 | 10/10 | 10/10 | 9/10 |
+
 公开策略已在先前 Orbit 测过的两道取碗任务上完成闭环。SmolVLA 在 Spatial 03 成功 3/3，在 Spatial 06 成功 2/3。说明这两题有可运行的外部参照。两题的七条成功轨迹都在第 92–101 个控制步结束，未用完旧实验的 220 步额度。先前 VLM 工具调用实验用不同的相机输入、动作接口和控制预算，不能据此计算 Orbit 增益。
 
 [逐局记录](external.csv) · [复测入口](external.py) · [统计复核](external_report.py) · [公司端指令](COMPANY.md)
 
-## 本机结果
+## 分项复测与来源
 
 下表只计正式批次，task_id 从 0 开始。每批按下方命令连续执行，机器人动作全由已发布策略产生。没有人工点选、目标坐标、任务脚本、Orbit 或临时重试。
 
@@ -24,7 +31,7 @@
 
 ## 按原版任务核对首局
 
-每个套件的十个任务都跑，取各题 episode=0。下面是覆盖情况，不能作为多初态平均成功率。首局与上表的重复测试有交集，不能相加。Spatial 的共同目标是将黑碗放入盘中，简述列只写碗的起点。横线表示不在检查点的复测范围。任务顺序见 [LIBERO 任务清单](https://github.com/Lifelong-Robot-Learning/LIBERO/blob/8f1084e3132a39270c3a13ebe37270a43ece2a01/libero/libero/benchmark/libero_suite_task_map.py)。
+每个套件的十个任务都跑，取各题 episode=0。下面是覆盖情况，不能作为多初态平均成功率。首局与上表的重复测试有交集，不能相加。Spatial 的共同目标是将黑碗放入盘中，简述列只写碗的起点。Object 的共同目标是把指定物体放进篮子，简述列只写物体。横线表示不在检查点的复测范围。任务顺序见 [LIBERO 任务清单](https://github.com/Lifelong-Robot-Learning/LIBERO/blob/8f1084e3132a39270c3a13ebe37270a43ece2a01/libero/libero/benchmark/libero_suite_task_map.py)。
 
 | 套件 | 任务编号与简述 | SmolVLA | X-VLA | Diffusion |
 |---|---|:---:|:---:|:---:|
@@ -50,6 +57,17 @@
 | Spatial | 8 · 盘子旁 | 成功 | 成功 | — |
 | Spatial | 9 · 柜子顶上 | 成功 | 成功 | — |
 | **Spatial** | **各题首局** | **10/10** | **10/10** | — |
+| Object | 0 · 字母汤 | 成功 | 成功 | — |
+| Object | 1 · 奶油奶酪 | 成功 | 成功 | — |
+| Object | 2 · 沙拉酱 | 成功 | 成功 | — |
+| Object | 3 · 烧烤酱 | 成功 | 成功 | — |
+| Object | 4 · 番茄沙司（ketchup） | 成功 | 成功 | — |
+| Object | 5 · 番茄酱（tomato sauce） | 成功 | 成功 | — |
+| Object | 6 · 黄油 | 成功 | 成功 | — |
+| Object | 7 · 牛奶 | 成功 | 成功 | — |
+| Object | 8 · 巧克力布丁 | 成功 | 成功 | — |
+| Object | 9 · 橙汁 | 成功 | 成功 | — |
+| **Object** | **各题首局** | **10/10** | **10/10** | — |
 | LIBERO-10 | 0 · 字母汤与番茄酱入篮 | 失败 | 成功 | — |
 | LIBERO-10 | 1 · 奶油奶酪和黄油入篮 | 成功 | 成功 | — |
 | LIBERO-10 | 2 · 开炉灶并放上摩卡壶 | 失败 | 成功 | — |
@@ -70,7 +88,6 @@ SmolVLA 在 Goal 5、6 的首局用满 300 步仍失败。只看首局会漏掉 
 
 - 原来两道取碗任务，SmolVLA 的 5 次成功分别为 97、97、94、92、93 步，一次失败耗尽 280 步。X-VLA 两次成功为 101、99 步。至少对这些外部策略，完成取碗不需要额外延长 220 步上限。
 - X-VLA 在 Goal 十题的成功轨迹长 77–178 步。额外的 800 步上限在这些具体轨迹上没有用满。不能由此推断给通用 VLM 更多步数会产生相同结果。
-
 - LIBERO-10 的 15 次成功中，11 次发生在第 220 步之后，其中 SmolVLA 占 4 次，X-VLA 占 7 次。若把原有的统一 220 步截止点搬到长程套件，按已记录轨迹会漏掉这些成功。后续保留原生预算，单列不同截止点的成功数。
 
 ## 复现检查
@@ -91,6 +108,12 @@ SmolVLA 在 Goal 5、6 的首局用满 300 步仍失败。只看首局会漏掉 
 四类方法共五份权重。统一使用 [LeRobot 0.4.4 评测入口](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/scripts/lerobot_eval.py)，双相机为外视和腕视，另有机器人本体状态。默认处理器使用末端位置、轴角和夹爪关节，输出端为七维动作。X-VLA 使用单独的 [旋转和动作转换](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/policies/xvla/processor_xvla.py)。这些方法的视觉定位由已训练策略内部实现，没有外接物体检测器或从仿真读出目标位姿。ACT 和 Diffusion 不接收语言指令。用单任务、非语言策略验证执行链路，用语言条件策略观察多任务能力。
 
 **种子不等于初态编号。** [上游环境](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/envs/libero.py) 在 reset 时递增初态编号，提前终止还会调用一次 reset。两条轨迹一旦出现不同终止行为，后续同序号局就可能使用不同初态。CSV 中 episode 是各题局序，start_seed 是命令起始种子。每局成功取 eval_info.json 的 successes，核对 max_rewards 和 overall。不能把这些连续十局当成逐局配对。默认 Goal 300 步，Spatial 和 Object 280 步，LIBERO-10 为 520 步，原 Orbit 为 220 步。旧实验只作背景。
+
+## 下一轮先解决什么
+
+1. **先复核差异。** 在另一台 GPU 机器按相同版本与分组重跑，检查模型卡和本机结果不一致的 ACT 抽屉任务、两种 VLA 表现相反的长程任务。保留运行间差异。
+2. **再增加初态。** 优先将 LIBERO-10 整套从每题一局扩到每题十局，提前固定任务清单、顺序与原生预算。用新目录，重新从首局开始，首轮只作探索记录，不把两次重复的首局相加。报告逐题分母、失败类型和控制步。
+3. **最后再测 Orbit。** 在同一公开基线、同一输入权限和动作接口上，核验真实初态后做有无 Orbit 的配对。事先确定只改变哪个环节，同时记录任务成功数、延迟和动作预算。若性能变化无法归因，保留负结果。
 
 ## 在另一台 GPU 机器复测
 
@@ -176,7 +199,7 @@ $R = "$B/runs"
 
 ### 评测
 
-先运行到 smol10 可复核首批 36 局。运行到 xgoalb 合计 58 局。补齐 Goal 和 Spatial 为 83 局。加上 LIBERO-10 为 103 局。
+先运行到 smol10 可复核首批 36 局。运行到 xgoalb 合计 58 局。补齐 Goal 和 Spatial 为 83 局。加上 LIBERO-10 为 103 局，最后跑 Object，共 123 局。
 
 ~~~bash
 R="$B/runs"
@@ -197,10 +220,15 @@ python external.py run smol --suite libero_10 --tasks 0 1 2 3 4 --episodes 1 --o
 python external.py run smol --suite libero_10 --tasks 5 6 7 8 9 --episodes 1 --out "$R/smollongb"
 python external.py run xvla --suite libero_10 --tasks 0 1 2 3 4 --episodes 1 --out "$R/xlonga"
 python external.py run xvla --suite libero_10 --tasks 5 6 7 8 9 --episodes 1 --out "$R/xlongb"
+python external.py run smol --suite libero_object --tasks 0 1 2 3 4 --episodes 1 --out "$R/smolobja"
+python external.py run smol --suite libero_object --tasks 5 6 7 8 9 --episodes 1 --out "$R/smolobjb"
+python external.py run xvla --suite libero_object --tasks 0 1 2 3 4 --episodes 1 --out "$R/xobja"
+python external.py run xvla --suite libero_object --tasks 5 6 7 8 9 --episodes 1 --out "$R/xobjb"
 python external_report.py --frames "$R/act100" "$R/act20" "$R/spatial" "$R/smol10" \
   "$R/xspatial" "$R/diffgoal" "$R/xgoal" "$R/xgoalb" \
   "$R/smolgoalrest" "$R/smolsprest" "$R/xspresta" "$R/xsprestb" \
-  "$R/smollonga" "$R/smollongb" "$R/xlonga" "$R/xlongb" > "$B/reproduction.csv"
+  "$R/smollonga" "$R/smollongb" "$R/xlonga" "$R/xlongb" \
+  "$R/smolobja" "$R/smolobjb" "$R/xobja" "$R/xobjb" > "$B/reproduction.csv"
 ~~~
 
 同一次调用使用的任务编号和分组也要保留。评测器每个进程设置一次随机种子，改变任务分组可能影响后续采样。显存紧张时减少单次创建的环境数，并记录分组差异。每次使用新目录。核对本地 manifest.json、local.log、eval_info.json 和视频。缺失权重、进程异常、缺局或重复局需单独记录，不能计作策略失败。不要上传原始日志、视频、权重或本地配置。对照 CSV 不包含路径。若不同机器结果不一致，先核对模型摘要、预处理、依赖版本、终止条件和实际初态，再讨论原因。
