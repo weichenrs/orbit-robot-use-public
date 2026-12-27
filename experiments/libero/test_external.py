@@ -133,3 +133,14 @@ class ExternalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 video_length(base, row)
             self.assertEqual(capture.release.call_count, 2)
+
+    def test_object_suite(self):
+        for model in ("smol", "xvla"):
+            opts = arguments(
+                model, Path("weights"), Path("out"), "libero_object", list(range(10)), 1
+            )
+            self.assertIn("--env.task=libero_object", opts)
+        with self.assertRaises(ValueError):
+            arguments(
+                "diffusion", Path("weights"), Path("out"), "libero_object", [0], 1
+            )

@@ -18,6 +18,8 @@
 | [X-VLA](https://huggingface.co/lerobot/xvla-libero) | Goal、Spatial | 10/10、10/10 | 各题一局，绝对控制，800 步上限 |
 | [Diffusion Policy](https://huggingface.co/iFaz/diffusion-libero_goal-seed3-15000) | Goal 0–9 | 0/10 | 与卡片同为零。批大小有差异，不据此否定整个方法 |
 
+在十道长程任务 LIBERO-10 上，SmolVLA 为 **6/10**，X-VLA 为 **9/10**。原版各跑一局。第 3 题要求把黑碗放入底层抽屉再关上，SmolVLA 第 222 步完成，X-VLA 用满 800 步仍未完成。第 2 题要求打开炉灶并把摩卡壶放上去，结果相反。两项差异都需要多初态复核。
+
 另做过四个单局冒烟，Goal 0 上 ACT 100k、SmolVLA、X-VLA 成功，Diffusion Policy 失败。冒烟不计入表格或逐局 CSV。这里复现的是已训练策略的评测，没有从头训练，也没有复现整篇论文的全套得分。
 
 ## 按原版任务核对首局
@@ -48,6 +50,17 @@
 | Spatial | 8 · 盘子旁 | 成功 | 成功 | — |
 | Spatial | 9 · 柜子顶上 | 成功 | 成功 | — |
 | **Spatial** | **各题首局** | **10/10** | **10/10** | — |
+| LIBERO-10 | 0 · 字母汤与番茄酱入篮 | 失败 | 成功 | — |
+| LIBERO-10 | 1 · 奶油奶酪和黄油入篮 | 成功 | 成功 | — |
+| LIBERO-10 | 2 · 开炉灶并放上摩卡壶 | 失败 | 成功 | — |
+| LIBERO-10 | 3 · 黑碗放入底层抽屉并关上 | 成功 | 失败 | — |
+| LIBERO-10 | 4 · 两个杯子按颜色分放左右盘 | 成功 | 成功 | — |
+| LIBERO-10 | 5 · 书放进收纳架后格 | 成功 | 成功 | — |
+| LIBERO-10 | 6 · 白杯放盘上，布丁放盘右侧 | 失败 | 成功 | — |
+| LIBERO-10 | 7 · 字母汤和奶油奶酪入篮 | 失败 | 成功 | — |
+| LIBERO-10 | 8 · 两只摩卡壶放上炉灶 | 成功 | 成功 | — |
+| LIBERO-10 | 9 · 黄白杯放入微波炉并关门 | 成功 | 成功 | — |
+| **LIBERO-10** | **各题首局** | **6/10** | **9/10** | — |
 
 SmolVLA 在 Goal 5、6 的首局用满 300 步仍失败。只看首局会漏掉 Spatial 5 的第三局失败。后续扩样要同时覆盖成功题与失败题，不按观察到的分数挑题。
 
@@ -58,6 +71,8 @@ SmolVLA 在 Goal 5、6 的首局用满 300 步仍失败。只看首局会漏掉 
 - 原来两道取碗任务，SmolVLA 的 5 次成功分别为 97、97、94、92、93 步，一次失败耗尽 280 步。X-VLA 两次成功为 101、99 步。至少对这些外部策略，完成取碗不需要额外延长 220 步上限。
 - X-VLA 在 Goal 十题的成功轨迹长 77–178 步。额外的 800 步上限在这些具体轨迹上没有用满。不能由此推断给通用 VLM 更多步数会产生相同结果。
 
+- LIBERO-10 的 15 次成功中，11 次发生在第 220 步之后，其中 SmolVLA 占 4 次，X-VLA 占 7 次。若把原有的统一 220 步截止点搬到长程套件，按已记录轨迹会漏掉这些成功。后续保留原生预算，单列不同截止点的成功数。
+
 ## 复现检查
 
 逐局复核前先检查官方进程是否正常结束，是否出现权重缺失或多余、异常回溯。复核脚本拒绝缺局、重复局、奖励与成功标记不符，以及逐局推算与上游汇总不符的结果。五套离线配置已从原始下载文件重新生成并与实跑配置对照，除本地路径前缀外一致。另对照独立安装副本，确认评测入口、环境工厂、LIBERO 适配器和四个策略的模型实现文件相同。
@@ -66,14 +81,16 @@ SmolVLA 在 Goal 5、6 的首局用满 300 步仍失败。只看首局会漏掉 
 
 ## 每项复现的边界
 
+方法出处见 [LIBERO](https://arxiv.org/abs/2306.03310)、[ACT](https://arxiv.org/abs/2304.13705)、[Diffusion Policy](https://arxiv.org/abs/2303.04137)、[SmolVLA](https://arxiv.org/abs/2506.01844) 和 [X-VLA](https://arxiv.org/abs/2510.10274)。上表链接对应实际权重。社区策略与原论文实验要分开引用。这批检查点面向 LIBERO，未做训练集去重或未见任务验证，不应称为零样本泛化。
+
 - ACT 使用同一作者的两个单任务检查点，训练数据为抽屉任务的 43 条示范。遵循两张模型卡的评测命令，种子 1000，批大小 1，十局，明确设置 `n_action_steps=10`。检查点默认会连续执行 100 步。ACT 不读语言，不能用它证明通用指令理解。本机只复现了分数高低的方向，两项都没精确对齐。
 - SmolVLA 使用 LeRobot 发布的多任务策略，按其预处理器把 image 与 image2 依次映射为 camera1 与 camera2，加载配套的 [SmolVLM2](https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct)。每次执行 10 步，起始种子 1000。以实际下载的检查点为准，不套用其他 revision 的分数。
 - [Diffusion Policy](https://huggingface.co/iFaz/diffusion-libero_goal-seed3-15000) 是社区 15k 检查点。作者报告 Goal 十题各一局合计 0/10，评测批大小 4 大于每题局数 1，[当前版本参数检查](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/configs/default.py) 会拒绝。这里批大小改为 1，评测种子选 1000，保留原 DDPM 调度和每次执行 32 步。训练种子 3 与评测种子分开记录。这项只能算适配复测。
-- [X-VLA](https://huggingface.co/lerobot/xvla-libero) 按 [LeRobot 评测文档](https://huggingface.co/docs/lerobot/xvla) 使用绝对控制、每局上限 800 步、种子 142、批大小 1、每题一局。使用原版专用状态转换、图像预处理和 [BART 分词器](https://huggingface.co/facebook/bart-large)。选择任务子集，禁止与相对控制的默认预算直接排位。
+- [X-VLA](https://huggingface.co/lerobot/xvla-libero) 按 [LeRobot 评测文档](https://huggingface.co/docs/lerobot/xvla) 使用绝对控制、每局上限 800 步、种子 142、批大小 1、每题一局。使用原版专用状态转换、图像预处理和 [BART 分词器](https://huggingface.co/facebook/bart-large)。为控制显存占用分进程跑任务。与相对控制的默认预算有差异，不能直接排位。
 
 四类方法共五份权重。统一使用 [LeRobot 0.4.4 评测入口](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/scripts/lerobot_eval.py)，双相机为外视和腕视，另有机器人本体状态。默认处理器使用末端位置、轴角和夹爪关节，输出端为七维动作。X-VLA 使用单独的 [旋转和动作转换](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/policies/xvla/processor_xvla.py)。这些方法的视觉定位由已训练策略内部实现，没有外接物体检测器或从仿真读出目标位姿。ACT 和 Diffusion 不接收语言指令。用单任务、非语言策略验证执行链路，用语言条件策略观察多任务能力。
 
-**种子不等于初态编号。** [上游环境](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/envs/libero.py) 在 reset 时递增初态编号，提前终止还会调用一次 reset。两条轨迹一旦出现不同终止行为，后续同序号局就可能使用不同初态。CSV 中 episode 是各题局序，start_seed 是命令起始种子。每局成功取 eval_info.json 的 successes，核对 max_rewards 和 overall。不能把这些连续十局当成逐局配对。默认 Goal 300 步，Spatial 280 步，原 Orbit 为 220 步。旧实验只作背景。
+**种子不等于初态编号。** [上游环境](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/envs/libero.py) 在 reset 时递增初态编号，提前终止还会调用一次 reset。两条轨迹一旦出现不同终止行为，后续同序号局就可能使用不同初态。CSV 中 episode 是各题局序，start_seed 是命令起始种子。每局成功取 eval_info.json 的 successes，核对 max_rewards 和 overall。不能把这些连续十局当成逐局配对。默认 Goal 300 步，Spatial 和 Object 280 步，LIBERO-10 为 520 步，原 Orbit 为 220 步。旧实验只作背景。
 
 ## 在另一台 GPU 机器复测
 
@@ -159,7 +176,7 @@ $R = "$B/runs"
 
 ### 评测
 
-先运行到 smol10 可复核首批 36 局。运行到 xgoalb 合计 58 局。补齐 Goal 和 Spatial 为 83 局。
+先运行到 smol10 可复核首批 36 局。运行到 xgoalb 合计 58 局。补齐 Goal 和 Spatial 为 83 局。加上 LIBERO-10 为 103 局。
 
 ~~~bash
 R="$B/runs"
@@ -176,9 +193,14 @@ python external.py run smol --tasks 1 2 3 4 5 6 7 8 9 --episodes 1 --out "$R/smo
 python external.py run smol --suite libero_spatial --tasks 0 1 3 4 6 7 8 9 --episodes 1 --out "$R/smolsprest"
 python external.py run xvla --suite libero_spatial --tasks 0 1 3 4 --episodes 1 --out "$R/xspresta"
 python external.py run xvla --suite libero_spatial --tasks 6 7 8 9 --episodes 1 --out "$R/xsprestb"
+python external.py run smol --suite libero_10 --tasks 0 1 2 3 4 --episodes 1 --out "$R/smollonga"
+python external.py run smol --suite libero_10 --tasks 5 6 7 8 9 --episodes 1 --out "$R/smollongb"
+python external.py run xvla --suite libero_10 --tasks 0 1 2 3 4 --episodes 1 --out "$R/xlonga"
+python external.py run xvla --suite libero_10 --tasks 5 6 7 8 9 --episodes 1 --out "$R/xlongb"
 python external_report.py --frames "$R/act100" "$R/act20" "$R/spatial" "$R/smol10" \
   "$R/xspatial" "$R/diffgoal" "$R/xgoal" "$R/xgoalb" \
-  "$R/smolgoalrest" "$R/smolsprest" "$R/xspresta" "$R/xsprestb" > "$B/reproduction.csv"
+  "$R/smolgoalrest" "$R/smolsprest" "$R/xspresta" "$R/xsprestb" \
+  "$R/smollonga" "$R/smollongb" "$R/xlonga" "$R/xlongb" > "$B/reproduction.csv"
 ~~~
 
 同一次调用使用的任务编号和分组也要保留。评测器每个进程设置一次随机种子，改变任务分组可能影响后续采样。显存紧张时减少单次创建的环境数，并记录分组差异。每次使用新目录。核对本地 manifest.json、local.log、eval_info.json 和视频。缺失权重、进程异常、缺局或重复局需单独记录，不能计作策略失败。不要上传原始日志、视频、权重或本地配置。对照 CSV 不包含路径。若不同机器结果不一致，先核对模型摘要、预处理、依赖版本、终止条件和实际初态，再讨论原因。

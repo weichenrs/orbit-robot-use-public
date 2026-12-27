@@ -47,6 +47,7 @@ MODELS = {
     ),
 }
 POLICIES = ("20k", "100k", "smol", "diffusion", "xvla")
+SUITES = ("libero_goal", "libero_spatial", "libero_10", "libero_object")
 AUX = {"smol": "vlm", "xvla": "bart"}
 CAMERAS = {
     "observation.images.image": "observation.images.camera1",
@@ -105,9 +106,7 @@ def stage(root, key):
 
 
 def arguments(key, weights, output, suite, tasks, count):
-    if suite not in ("libero_goal", "libero_spatial", "libero_10") or (
-        key == "diffusion" and suite != "libero_goal"
-    ):
+    if suite not in SUITES or (key == "diffusion" and suite != "libero_goal"):
         raise ValueError("Suite outside the selected checkpoint protocol")
     if key in ("20k", "100k") and (suite != "libero_goal" or tasks != [0]):
         raise ValueError("Single-task ACT checkpoint requires Goal task index 0")
@@ -212,7 +211,7 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path)
     p.add_argument(
         "--suite",
-        choices=["libero_spatial", "libero_goal", "libero_10"],
+        choices=SUITES,
         default="libero_goal",
     )
     p.add_argument("--tasks", type=int, nargs="+", default=[0])
