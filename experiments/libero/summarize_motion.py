@@ -40,8 +40,12 @@ def summarize(root, out):
                 "longest_same_command",
             )
         }
+        if any(s["tool"] == "look" for s in replay):
+            public["look_hit"] = (
+                decisions[0]["hit"] if decisions[0]["tool"] == "look" else ""
+            )
         public["gripper_pixels"] = sum(
-            s["surface"] == "PandaGripper0" for s in decisions
+            s["tool"] == "point" and s["surface"] == "PandaGripper0" for s in decisions
         )
         for key in (
             "any_pad",

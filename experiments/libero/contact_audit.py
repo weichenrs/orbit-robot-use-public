@@ -66,21 +66,30 @@ def summary(name, samples):
     }
 
 
-def run(root, out):
+def run(root, out, report=None):
     if not __debug__:
         raise RuntimeError("Replay requires assertions")
     rows = []
+    mismatches = [] if report else None
     for task, idx in read(root / "plan.json")["cases"]:
         for mode in ("base", "orbit"):
             f = root / f"s{task + 1:02}-i{idx:02}-{mode}"
             w = ContactReplay(task)
             try:
-                replay_one(w, f)
+                replay_one(w, f, mismatches)
                 row = summary(f.name, w.samples)
                 rows.append(row)
                 print(row, flush=True)
             finally:
                 w.close()
+    if mismatches:
+        with report.open("x", encoding="utf8", newline="") as fo:
+            writer = csv.DictWriter(fo, fieldnames=list(mismatches[0]))
+            writer.writeheader()
+            writer.writerows(mismatches)
+        raise ValueError(
+            f"{len(mismatches)} RGB frames mismatched, see {report}. No verified contact table written"
+        )
     with out.open("x", encoding="utf8", newline="") as fo:
         writer = csv.DictWriter(fo, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -91,5 +100,10 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument(
+        "--report",
+        type=Path,
+        help="Record all RGB discrepancies before failing strict replay",
+    )
     a = p.parse_args()
-    run(a.root, a.out)
+    run(a.root, a.out, a.report)

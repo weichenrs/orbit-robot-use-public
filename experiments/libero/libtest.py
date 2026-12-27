@@ -6,7 +6,7 @@ import json
 import time
 from pathlib import Path
 
-from libagent import Client, infer, packet, parse, system
+from libagent import Client, system
 
 HERE = Path(__file__).resolve().parent
 
@@ -17,7 +17,7 @@ def write(f, v):
     )
 
 
-def run(client, w, folder, mode, j, limit, build=packet, query=infer, decode=parse):
+def run(client, w, folder, mode, j, limit, protocol):
     from libworld import np, project
 
     folder.mkdir()
@@ -36,9 +36,9 @@ def run(client, w, folder, mode, j, limit, build=packet, query=infer, decode=par
     t0 = time.monotonic()
     stop = "budget"
     for turn in range(limit):
-        pieces = build(w.goal, history, robot, mode, turn)
+        pieces = protocol.build(w.goal, history, robot, mode, turn)
         t = time.monotonic()
-        reply = query(client, folder, pieces)
+        reply = protocol.query(client, folder, pieces)
         elapsed = round(time.monotonic() - t, 3)
         raw = reply["choices"][0]["message"]["content"]
         row = {
@@ -52,12 +52,14 @@ def run(client, w, folder, mode, j, limit, build=packet, query=infer, decode=par
             "steps": [],
         }
         try:
-            act = decode(raw)
+            act = protocol.decode(raw, history)
         except (ValueError, TypeError) as e:
             act = {"tool": "rejected", "reason": str(e)}
         row["action"] = act
         tool = act["tool"]
-        if tool in ("point", "move"):
+        if tool == "look":
+            act["surface_mm"] = project(folder / f"{turn:02}-depth.npz", act["v"])
+        elif tool in ("point", "move"):
             v = act["v"]
             origin = robot["eef_mm"]
             if tool == "point":
@@ -102,7 +104,17 @@ def run(client, w, folder, mode, j, limit, build=packet, query=infer, decode=par
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "mode", choices=["probe", "ground", "pilot", "pairs", "receipts", "reference"]
+        "mode",
+        choices=[
+            "probe",
+            "ground",
+            "pilot",
+            "pairs",
+            "receipts",
+            "reference",
+            "separate",
+            "grounded",
+        ],
     )
     parser.add_argument(
         "--profile",
@@ -125,6 +137,7 @@ def main():
         sample(client, out)
         return
     from libworld import COMMIT, World
+    from protocols import BASE, PROTOCOLS
 
     out.mkdir()
     pilot = args.mode == "pilot"
@@ -138,7 +151,7 @@ def main():
         "decision_limit": 3 if pilot else 22,
         "source": {
             p: hashlib.sha256((HERE / p).read_bytes()).hexdigest()
-            for p in ["libworld.py", "libagent.py", "libtest.py"]
+            for p in ["libworld.py", "libagent.py", "libtest.py", "protocols.py"]
         },
         "order": [
             ["base", "orbit"],
@@ -147,30 +160,24 @@ def main():
             ["base", "orbit"],
         ],
     }
-    build, query, decode = packet, infer, parse
-    if args.mode == "receipts":
-        from feedback import feedback_packet
-
-        build = feedback_packet
-        cases = [(2, 10), (5, 10)]
-        plan.update(experiment="receipts", cases=cases, order=plan["order"][:2])
-        plan["source"]["feedback.py"] = hashlib.sha256(
-            (HERE / "feedback.py").read_bytes()
-        ).hexdigest()
-    if args.mode == "reference":
-        import reference
-
-        build, query, decode = reference.inputs, reference.query, reference.decode
-        cases = [(2, 13), (5, 13)]
+    protocol = PROTOCOLS.get(args.mode, BASE)
+    if protocol is not BASE:
+        cases = [(t, protocol.initial) for t in (2, 5)]
         plan.update(
-            experiment="reference",
+            experiment=args.mode,
             cases=cases,
             order=plan["order"][:2],
-            system=reference.INSTRUCTION,
+            system=protocol.instruction,
         )
-        plan["source"]["reference.py"] = hashlib.sha256(
-            (HERE / "reference.py").read_bytes()
-        ).hexdigest()
+        for mod in protocol.modules:
+            name = mod + ".py"
+            plan["source"][name] = hashlib.sha256(
+                (HERE / name).read_bytes()
+            ).hexdigest()
+        if args.mode == "grounded":
+            from spatial import PROMPT
+
+            plan["look_instruction"] = PROMPT
     write(out / "plan.json", plan)
     for idx, (task, j) in enumerate(cases):
         initial = None
@@ -185,9 +192,7 @@ def main():
                     mode,
                     j,
                     plan["decision_limit"],
-                    build,
-                    query,
-                    decode,
+                    protocol,
                 )
                 key = row["initial"] + [
                     hashlib.sha256((sub / f"00-{k}.png").read_bytes()).hexdigest()

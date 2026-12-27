@@ -23,7 +23,7 @@ SCHEMA = {
 }
 
 
-def decode(raw):
+def decode(raw, history=None):
     a = json.loads(raw)
     if type(a) != dict or set(a) != set(SCHEMA["required"]):
         raise ValueError("fields")

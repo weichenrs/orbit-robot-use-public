@@ -11,7 +11,7 @@ from libworld import CAMS, Image, N, World, mujoco, np
 from robosuite.utils.camera_utils import get_camera_segmentation
 
 
-def replay_one(w, f):
+def replay_one(w, f, mismatches=None):
     a = read(f / "start.json")
     e = read(f / "end.json")
     assert w.start(a["idx"]) == a["initial"]
@@ -30,11 +30,22 @@ def replay_one(w, f):
             replayed = w.obs[c + "_image"][::-1]
             if not np.array_equal(replayed, original):
                 delta = np.abs(replayed.astype(np.int16) - original)
-                raise ValueError(
-                    f"{f.name} frame {i} camera {j} RGB replay mismatch: "
-                    f"{np.count_nonzero(delta)} channel values, max delta {delta.max()}"
+                if mismatches is None:
+                    raise ValueError(
+                        f"{f.name} frame {i} camera {j} RGB replay mismatch: "
+                        f"{np.count_nonzero(delta)} channel values, max delta {delta.max()}"
+                    )
+                mismatches.append(
+                    {
+                        "episode": f.name,
+                        "frame": i,
+                        "camera": j,
+                        "channels": int(np.count_nonzero(delta)),
+                        "max_delta": int(delta.max()),
+                    }
                 )
-            matches += 1
+            else:
+                matches += 1
         if i == e["decisions"]:
             break
         r = read(f / f"{i:02}-decision.json")
@@ -55,7 +66,7 @@ def replay_one(w, f):
         }
         if a["tool"] in ("point", "move"):
             record["g"] = a["v"][-1]
-        if a["tool"] == "point":
+        if a["tool"] in ("point", "look"):
             seg = get_camera_segmentation(sim, CAMS[0], N, N)
             x, y = [round(k * (N - 1) / 1000) for k in a["v"][:2]]
             geom = int(mujoco.mjtObj.mjOBJ_GEOM)

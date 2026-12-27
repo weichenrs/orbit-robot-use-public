@@ -3,10 +3,36 @@
 import json
 import unittest
 
+import separate
 from reference import decode, inputs
 
 
 class ReferenceTests(unittest.TestCase):
+    def test_separate_motion_always_preserves_grip(self):
+        h = []
+        for tool, args, expected in [
+            ("point", [123, 456, 0, 0, 0], -1),
+            ("close", [], 1),
+            ("move", [0, 0, 100], 1),
+            ("open", [], -1),
+            ("move", [1, 0, 0], -1),
+        ]:
+            a = separate.decode(json.dumps({"tool": tool, "args": args}), h)
+            self.assertEqual(a["v"][-1], expected)
+            h.extend([{"action": a}, {"action": {"tool": "rejected"}}])
+            self.assertEqual(separate.held(h), expected)
+        for raw in (
+            '{"tool":"close","args":[0]}',
+            '{"tool":"move","args":[0,0,0,1]}',
+            '{"tool":"point","args":[1,2]}',
+        ):
+            with self.assertRaises(ValueError):
+                separate.decode(raw, h)
+        self.assertEqual(
+            separate.decode('{"tool":"finish","args":[]}', h),
+            {"tool": "finish", "v": []},
+        )
+
     def test_translate_tools(self):
         raw = {
             "tool": "point",
