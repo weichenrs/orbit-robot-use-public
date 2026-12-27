@@ -1,91 +1,41 @@
-# ORBIT · 从任务理解到关节抓放
+# ORBIT · 让视觉模型自主操作机器人
 
+**给同一个模型、同一组图像和同样的操作预算，把上一步实际执行的动作和前后画面对齐，能让它发现抓空、少报假成功、完成更多任务吗？**
 
-本项目使用 MuJoCo 仿真，提供规则控制、静态搬运和抓空恢复示例。模型接口测试采用模拟响应。参见[跨设备同步](docs/SYNC.md)。本包不包含历史实验、录屏、模型权重或推理服务。
+机器人闭合了夹爪，画面里的杯子还在原处。模型可以换个视角、再抓一次、继续或停止。ORBIT 要检验的是，模型拿到更清楚的执行证据后，自己做出的下一步选择有没有改善。
 
-## 开发入口
+任务、布局和评分来自外部基准。模型每轮读图决定下一步。控制器负责运动学和执行，裁判在模型权限之外计分。
 
-新任务、分支和评审均在此公开仓库维护。先看 [研发队列 #8](https://github.com/weichenrs/orbit-robot-use-public/issues/8) 和 [迁移说明](docs/MIGRATION.md)。稳定版在 main，开发从 origin/dev 新建分支。使用 [同步脚本](docs/SYNC.md) 获取分支及讨论。
+> **当前阶段 · 复现准备**
+>
+> 已复算两份 Skydive 公开记录，已整理 G2 的 60 个实例，已有可运行的公开轨迹审计。尚无新的 Windows Skydive 或 G2 闭环结果，ORBIT 的增益未知。
 
-要同时试用双罐堆叠和整句规划，可在干净工作区运行以下命令。
+## 下一件事
+
+按 [SuperServo 的 Carry 流程](docs/REPRODUCTION.md)在 Windows 开一局新任务。把档案校验、固定轨迹回放和 Skydive 看屏决策分开记录。保留首局，包括失败。第一项验收是能够追溯一次新决策如何改变下一帧。
+
+## 怎么判断是否值得做
+
+| 问题 | 对照与产物 |
+|---|---|
+| 别人已经做到了什么？ | [复现笔记](docs/REPRODUCTION.md) · 论文、上游实现、历史结果和 RUABench 的用途 |
+| 怎样把点动操作交给 VLM？ | [控制接口](docs/CONTROL.md) · 从 Panda 按钮到 G2 末端或关节指令，明确模型能看到什么 |
+| 怎样在智元 G2 上起跑？ | [原版 Agent2Act](docs/G2.md) · [六项任务与 60 个实例](docs/G2-OmniPicker.csv) |
+| ORBIT 多带来了什么？ | [实验方案](docs/PLAN.md) · 原版、加历史图、同信息重新组织，按实例配对 |
+| 如何复查一次结论？ | [实验记录模板](docs/RUN.md) · [公开轨迹审计](audit/README.md) |
+
+第一轮用 12 个 G2 开发实例确认问题是否存在。若主要失败在目标识别或轨迹不可达，暂停这项机制。若存在可观察的执行偏差，再做验证和留出测试。**即使演示成功，若同预算对照没有净改善，就没有证据支持继续扩展这项机制。**
+
+## 现在就能复核的例子
+
+Python 3.12 标准库即可，无需下载仿真器、模型或原始数据。在仓库根目录执行。
 
 ~~~sh
-git fetch origin
-git switch --detach origin/integration/stack-studio
+cd audit
+python -S -m unittest -q test_public_audit
+python -S public_audit.py data/events.csv --episode partial 601
 ~~~
 
-分别参考 [堆叠实验](https://github.com/weichenrs/orbit-robot-use-public/pull/40) 和 [规划操作台](https://github.com/weichenrs/orbit-robot-use-public/pull/41)。带载动作尚未通过验收，规划预览不会自动调用堆叠实验。
+这段公开轨迹中，水壶在第 43 个观测进入目标范围，在第 69 个观测离开。最后开关和滑柜达标，水壶仍在范围外。它说明为什么要区分“曾经达标”和“最终达标”。[查看原始来源、计数口径和反例](audit/README.md)。
 
-## 运行
-
-- Windows 下先准备根目录的 .venv 及依赖，再双击 Start.cmd。浏览器访问 [本机操作台](http://127.0.0.1:8767/)。启动器只使用现有隔离环境，源码包不含解释器和依赖。服务在没有页面和任务时暂停更新。同一端口只开一个实例，切换模型模式前先退出原进程。
-- Linux 使用单独的 Python 3.12 仿真环境。先确认可用的 OpenGL/EGL 驱动，浏览器需 WebGL。已在 Linux、Python 3.12、MuJoCo 3.17.0 和 EGL 下运行仿真。按环境使用已批准的依赖源或预制的 Linux wheel 目录。Windows 的 wheel 不适用。首次启动需能在项目内写入模型缓存。
-- 仿真和 vLLM 可以使用两个独立的 Python 环境。若共用显卡，需为 MuJoCo 渲染及其他进程保留显存。先运行仿真，再独立核对模型推理，最后联调。操作台只监听回环地址。推理服务可以单独配置。
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-linux.txt
-export MUJOCO_GL=egl
-python trial.py baseline-01
-python test_adapter.py
-bash start.sh
-```
-
-trial.py 的输出目录名必须尚未使用。六组默认场景包含正常抓取、三色一次移位重试、关闭重试和再次受扰。最后两种情形预期停止。单次实验保存 start.jpg，发生重试时保存 retry.jpg，audit.json 中 hold 每行包括仿真时间、托盘垂直支撑力 N、中心偏差 mm 和本步是否合格。test_adapter.py 临时启用本机随机端口的模拟服务，测试无效输出、选择红罐和重新抓取，全程无真实模型。
-
-## 静态桌面搬运
-
-切到「饮料罐分拣」，在快捷指令框输入「把画面最右边的罐子移到桌面中央」。在「手动控制」中可读取六轴实测角度，再提交绝对关节目标。界面用度，接口用弧度。关节限位不保证路径无碰撞。仅用于仿真，详见 [关节控制](JOINTS.md)。
-
-也可独立运行以下命令。输出目录必须未使用。每一步保存观察图、目标选择、关节轨迹和验收数据，整轮结果看 `result.json` 的 `verified`。
-
-```bash
-export MUJOCO_GL=egl
-python task_run.py '把画面最右边的罐子移到桌面中央' runs/right
-python task_run.py '先把红罐放到右后方，再将黄罐移到左后方' runs/two
-```
-
-本地模式按中文句式解析颜色或画面方位，支持用「再」「然后」「接着」串联一至三步。每步需要明确的罐和桌面区域。使用 `--qwen` 后，每步交给视觉模型选择编号和区域，模型可弃权。两条路径都使用固定观察视角、RGB-D 定位和本地逆运动学，先检查落点占用，再执行抓放，最后复位重拍。默认要求三个异色直立罐均可分辨。未通过的步骤会终止余下任务，已经完成的搬运保留。
-
-### 同色实例与罐体姿态（命令行实验）
-
-```bash
-python task_run.py '把最右边的红罐移到中央' runs/red-right --twins right
-python task_run.py '把最左边的红罐移到左后' runs/red-left --twins left
-python task_run.py '把蓝罐移到中央' runs/pose --instances
-python twin_probe.py runs/twins --seed 42
-```
-
-`--instances` 为静态任务启用独立 RGB-D 实例与端盖拟合。`--twins` 同时把画面左侧或右侧的另一个罐改成红色。两个红罐只说「把红罐移到中央」会在运动前拒绝。查看 `result.json` 的 `observations`，其中 `xyz` 为端盖中心（毫米），`axis` 为轴向，`tilt` 为倾角（度）。端盖不可读时只估计体轴，不据此抓取。操作台和移动托盘仍走原路径。
-
-`twin_probe.py` 默认只生成八张公开仿真测试图与答案表。按 [模型接入](TRANSPORT.md) 配置后，在新目录加 `--qwen` 评估编号选择。通过后可对上述搬运命令加 `--qwen` 测试完整动作。
-
-## 启用 Qwen
-
-先按 [PROBE.md](PROBE.md) 核对视觉输入、缺失目标和延迟。仅在显式启用时请求推理服务。默认使用回环地址上的 vLLM，远端网关与可选鉴权见 [模型接入](TRANSPORT.md)。操作台中的文字任务最多 100 字，随仿真视图送入模型。使用公开测试指令即可。抓空恢复中的「QWEN」或静态场景中的「模型搬运」表示启用了请求路径，模型名由 ORBIT_MODEL 决定。错误会停止该轮，程序不会改用本地规则假装模型完成了操作。
-
-```bash
-export MUJOCO_GL=egl
-export ORBIT_MODEL=Qwen/Qwen3.8-27B-FP8
-python probe.py --qwen --repeat 5
-python task_run.py '把画面最右边的罐子移到中央' runs/model --qwen
-python trial.py model-01 --qwen
-bash start.sh --qwen
-```
-
-在「抓空恢复」场景，建议先选「不干扰」，在文字框输入「拿画面中罐顶中心最靠右的饮料罐」。模型看到的是 samples/0.jpg 对应的固定相机视角（默认布局最右为蓝罐），网页主视角可旋转。按颜色按钮时还会核对返回颜色。成功后切换「首次推开」，看模型在退回原位后是否决定 retry。控制台只允许每轮重试一次，不能由模型填写坐标、力或速度。目标在最新 RGB-D 中不可见时即停。超时或异常也会停止。trial.py 的模型测试仍按指定颜色发出指令，空间指代能力另看 probe.py。
-
-## 边界和证据
-
-- Windows 和 Linux 已有仿真记录。本分支的网关验收使用模拟响应，真实权重的延迟、兼容性和正确率待测。若修改驱动、依赖或时钟，接触求解和轨迹可能变化。
-- 离线 trial.py 在模型推理期间冻结物理时钟并复拍。模型可能因边缘裁切而主动放弃，需逐项查看 summary.json，不能套用本地规则的四次放稳预期。操作台仍按实时模式运行。移动托盘流程只在选罐、重观察两处决策。约 20 Hz 的 RGB-D 定位、三次轨迹更新、250 Hz 控制、500 Hz 物理积分均由仿真端负责。控制器使用标定、颜色、已知罐高和托盘标记。网页渲染及结果验收读取物体位姿。
-- 罐为 67 g 刚性圆柱。以四个 92 ms 的短推模拟罐底受扰，每次 0.86 N 并施加相应力矩。扰动设置只控制外力，抓空判断来自夹爪接触。抓取过程中没有瞬移、粘接或重置。抓空时张开、退回，再次读图。若罐已倒下或遭遮挡，停止。保持直立的罐也可能因碰撞或误判失败。
-- 移动托盘成功要求罐中心高于桌面 80 mm 的所有物理步都有双指正接触，且超过 100 步。撤手后最后至少 650 步连续满足与左臂脱离、托盘垂直支撑大于 0.45 N、水平误差小于 10 mm、中心高度距 46 mm 小于 1 mm、直立度大于 0.995、相对速度小于 5 mm/s。结尾夹爪力均低于 0.05 N。随行距离另计。
-- 采用 [Making RUA Fast](https://github.com/fast-rua/making-rua-fast/tree/1162e7deb6f377b42fee837567d9fdea63e5defd) 的适配子集、[I2RT YAM](https://github.com/i2rt-robotics/i2rt/tree/fe78bae67334b9af0b79833dd8ba141a61767f2a) 和 Three.js r160，保留各自许可。仅供本机仿真，未连接真机或公司系统。
-
-## 实验选项 · 实时编号选罐
-
-在原有 --qwen 启动前设置 ORBIT_INSTANCE=1（PowerShell 用 $env:ORBIT_INSTANCE='1'，Bash 用 export ORBIT_INSTANCE=1）。先运行 python test_adapter.py 可用模拟响应验证编号 2、抓空重试及放置。取消该变量恢复旧流程。仅限本机仿真。
-
-首次选择向模型展示编号框，记录框、编号与 RGB-D 目标的对应关系。框内须恰有一个已识别的罐顶中心，复核时目标移动超过 12 像素则停止。仍依赖三色唯一目标，不支持同色多罐闭环。重试沿用原有颜色确认。Windows 模拟 HTTP 实测成功，真实模型准确率未验证。
+[协作与验证](CONTRIBUTING.md) · [跨设备同步](docs/SYNC.md)
