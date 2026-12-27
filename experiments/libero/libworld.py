@@ -92,8 +92,10 @@ def digest(a):
 
 
 class World:
-    def __init__(self, task):
-        suite = benchmark.get_benchmark_dict()["libero_spatial"]()
+    def __init__(self, task, suite_name="libero_spatial"):
+        if suite_name not in {"libero_spatial", "libero_goal"}:
+            raise ValueError("Unsupported suite")
+        suite = benchmark.get_benchmark_dict()[suite_name]()
         self.goal = suite.get_task(task).language
         with torch.serialization.safe_globals(
             [

@@ -8,6 +8,7 @@ from pathlib import Path
 from libcheck import read
 from libreplay import replay_one
 from libworld import World
+from protocols import episode
 
 
 class ContactReplay(World):
@@ -71,10 +72,12 @@ def run(root, out, report=None):
         raise RuntimeError("Replay requires assertions")
     rows = []
     mismatches = [] if report else None
-    for task, idx in read(root / "plan.json")["cases"]:
+    plan = read(root / "plan.json")
+    suite = plan.get("suite", "libero_spatial")
+    for task, idx in plan["cases"]:
         for mode in ("base", "orbit"):
-            f = root / f"s{task + 1:02}-i{idx:02}-{mode}"
-            w = ContactReplay(task)
+            f = root / episode(suite, task, idx, mode)
+            w = ContactReplay(task, suite)
             try:
                 replay_one(w, f, mismatches)
                 row = summary(f.name, w.samples)

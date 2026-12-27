@@ -8,13 +8,14 @@ from pathlib import Path
 
 from libcheck import read
 from libworld import CAMS, Image, N, World, mujoco, np
+from protocols import episode
 from robosuite.utils.camera_utils import get_camera_segmentation
 
 
 def replay_one(w, f, mismatches=None):
     a = read(f / "start.json")
     e = read(f / "end.json")
-    assert w.start(a["idx"]) == a["initial"]
+    assert w.start(a["idx"]) == a["initial"] and w.goal == a["goal"]
     sim = w.env.sim
     instances = w.env.env.model.geom_ids_to_instances
     pred = w.env.env.parsed_problem["goal_state"][0]
@@ -110,12 +111,13 @@ def replay_one(w, f, mismatches=None):
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     plan = read(root / "plan.json")
+    suite = plan.get("suite", "libero_spatial")
     results = []
     for task, idx in plan["cases"]:
         for mode in ("base", "orbit"):
-            f = root / f"s{task + 1:02}-i{idx:02}-{mode}"
+            f = root / episode(suite, task, idx, mode)
             assert (f / "end.json").exists()
-            w = World(task)
+            w = World(task, suite)
             try:
                 results += replay_one(w, f)
             finally:

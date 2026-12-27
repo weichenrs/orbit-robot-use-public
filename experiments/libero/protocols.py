@@ -1,7 +1,7 @@
 """Registry shared by the paired runner and its independent action audit."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import feedback
 import grounded
@@ -23,6 +23,8 @@ class Protocol:
     instruction: str
     modules: tuple
     views: tuple
+    suite: str = "libero_spatial"
+    tasks: tuple = (2, 5)
 
 
 BASE = Protocol(0, packet, infer, decode, system, (), (2, 4))
@@ -58,6 +60,17 @@ PROTOCOLS = {
         (2, 1, 2),
     ),
 }
+
+
+# Same perception and controller as grounded; different upstream suite and states.
+PROTOCOLS["goal"] = replace(
+    PROTOCOLS["grounded"], suite="libero_goal", tasks=(5, 8), initial=0
+)
+
+
+def episode(suite, task, index, mode):
+    prefix = {"libero_spatial": "s", "libero_goal": "g"}[suite]
+    return f"{prefix}{task + 1:02}-i{index:02}-{mode}"
 
 
 def view_count(protocol, index):

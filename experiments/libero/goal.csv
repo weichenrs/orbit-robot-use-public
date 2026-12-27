@@ -1,0 +1,5 @@
+episode,success,decisions,steps,point,close,invalid,tokens,first_difference
+g06-i00-base,0,22,210,10,0,0,58103,2
+g06-i00-orbit,0,22,210,3,0,0,58637,2
+g09-i00-base,0,22,210,2,10,0,57882,2
+g09-i00-orbit,0,22,200,3,0,1,58329,2

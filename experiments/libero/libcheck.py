@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from protocols import BASE, PROTOCOLS, view_count
+from protocols import BASE, PROTOCOLS, episode, view_count
 
 
 def verify_act(r, file, decode=BASE.decode, history=None):
@@ -62,13 +62,14 @@ def audit(root):
     for src, h in plan["source"].items():
         assert sha(source / src) == h
     protocol = PROTOCOLS[plan["experiment"]] if "experiment" in plan else BASE
+    assert protocol.suite == plan.get("suite", "libero_spatial")
     if protocol is not BASE:
-        assert plan["cases"] == [[2, protocol.initial], [5, protocol.initial]]
+        assert plan["cases"] == [[t, protocol.initial] for t in protocol.tasks]
         assert plan["system"] == protocol.instruction
         assert plan["order"] == [["base", "orbit"], ["orbit", "base"]]
         assert plan["decision_limit"] == 22
         assert all(mod + ".py" in plan["source"] for mod in protocol.modules)
-        if plan["experiment"] == "grounded":
+        if plan["experiment"] in ("grounded", "goal"):
             from spatial import PROMPT
 
             assert plan["look_instruction"] == PROMPT
@@ -76,9 +77,14 @@ def audit(root):
     for tid, j in plan["cases"]:
         pair = []
         for mode in ("base", "orbit"):
-            f = root / f"s{tid + 1:02}-i{j:02}-{mode}"
+            f = root / episode(protocol.suite, tid, j, mode)
             a = read(f / "start.json")
             e = read(f / "end.json")
+            assert (
+                a["idx"] == j
+                and a["mode"] == mode
+                and a["limit"] == plan["decision_limit"]
+            )
             hist = []
             frame = []
             steps = []

@@ -9,7 +9,7 @@ import numpy as np
 from grasp_depth import prepare
 from grounded import decode, inputs
 from libcheck import verify_act
-from protocols import BASE, PROTOCOLS, view_count
+from protocols import BASE, PROTOCOLS, episode, view_count
 from screen_depth import points, refine
 
 
@@ -23,6 +23,18 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual(
                 sum(s["type"] == "img" for s in a), view_count(protocol, 0)
             )
+
+    def test_goal_transfer_reuses_controller(self):
+        original = PROTOCOLS["grounded"]
+        goal = PROTOCOLS["goal"]
+        self.assertEqual(goal.suite, "libero_goal")
+        self.assertEqual(goal.tasks, (5, 8))
+        for field in ("build", "query", "decode", "instruction", "views"):
+            self.assertEqual(getattr(goal, field), getattr(original, field))
+        self.assertEqual(episode(goal.suite, 5, 0, "orbit"), "g06-i00-orbit")
+        self.assertEqual(episode(original.suite, 5, 0, "orbit"), "s06-i00-orbit")
+        with self.assertRaises(KeyError):
+            episode("unknown", 5, 0, "orbit")
 
     def test_look_is_non_actuating(self):
         with tempfile.TemporaryDirectory() as d:

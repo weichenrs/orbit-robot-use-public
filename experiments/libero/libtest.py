@@ -114,6 +114,7 @@ def main():
             "reference",
             "separate",
             "grounded",
+            "goal",
         ],
     )
     parser.add_argument(
@@ -137,7 +138,7 @@ def main():
         sample(client, out)
         return
     from libworld import COMMIT, World
-    from protocols import BASE, PROTOCOLS
+    from protocols import BASE, PROTOCOLS, episode
 
     out.mkdir()
     pilot = args.mode == "pilot"
@@ -162,7 +163,7 @@ def main():
     }
     protocol = PROTOCOLS.get(args.mode, BASE)
     if protocol is not BASE:
-        cases = [(t, protocol.initial) for t in (2, 5)]
+        cases = [(t, protocol.initial) for t in protocol.tasks]
         plan.update(
             experiment=args.mode,
             cases=cases,
@@ -174,17 +175,18 @@ def main():
             plan["source"][name] = hashlib.sha256(
                 (HERE / name).read_bytes()
             ).hexdigest()
-        if args.mode == "grounded":
+        if args.mode in ("grounded", "goal"):
             from spatial import PROMPT
 
             plan["look_instruction"] = PROMPT
+    plan["suite"] = protocol.suite
     write(out / "plan.json", plan)
     for idx, (task, j) in enumerate(cases):
         initial = None
         for mode in plan["order"][idx]:
-            w = World(task)
+            w = World(task, protocol.suite)
             try:
-                sub = out / f"s{task + 1:02}-i{j:02}-{mode}"
+                sub = out / episode(protocol.suite, task, j, mode)
                 row = run(
                     client,
                     w,
