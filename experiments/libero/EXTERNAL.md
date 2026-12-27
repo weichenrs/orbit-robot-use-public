@@ -1,12 +1,12 @@
 # 先复现外部策略 · LIBERO
 
-公开策略已在先前 Orbit 测过的两道取碗任务上完成闭环。SmolVLA 在 Spatial 03 成功 3/3，在 Spatial 06 成功 2/3。说明这两题有可运行的外部参照。先前 VLM 工具调用实验用不同的相机输入、动作接口和控制预算，不能据此计算 Orbit 增益。
+公开策略已在先前 Orbit 测过的两道取碗任务上完成闭环。SmolVLA 在 Spatial 03 成功 3/3，在 Spatial 06 成功 2/3。说明这两题有可运行的外部参照。两题的七条成功轨迹都在第 92–101 个控制步结束，未用完旧实验的 220 步额度。先前 VLM 工具调用实验用不同的相机输入、动作接口和控制预算，不能据此计算 Orbit 增益。
 
 [逐局记录](external.csv) · [复测入口](external.py) · [统计复核](external_report.py) · [公司端指令](COMPANY.md)
 
 ## 本机结果
 
-下表只计正式批次，task_id 从 0 开始。每个模型在一次运行中连续尝试，机器人动作全由已发布策略产生。没有人工点选、目标坐标、任务脚本、Orbit 或临时重试。
+下表只计正式批次，task_id 从 0 开始。每批按下方命令连续执行，机器人动作全由已发布策略产生。没有人工点选、目标坐标、任务脚本、Orbit 或临时重试。
 
 | 公开权重 | LIBERO 任务 | 本机成功 | 参照及差异 |
 |---|---|---:|---|
@@ -14,10 +14,49 @@
 | [ACT 20k](https://huggingface.co/AmberHyunKIM/act_libero_goal_task0_20k) | Goal 0 | 8/10 | 卡片 6/10。本机第 4、5 局失败 |
 | [SmolVLA](https://huggingface.co/lerobot/smolvla_libero) | Spatial 2、5 | 3/3、2/3 | 与旧实验同题，第二题第 3 局失败。小样本，不推断全套件 |
 | SmolVLA | Goal 0 | 10/10 | 使用同一抽屉任务的十局设置，不代表整个 Goal |
-| [X-VLA](https://huggingface.co/lerobot/xvla-libero) | Goal 0–9、Spatial 2 和 5 | 10/10、2/2 | 各题一局，绝对控制，800 步上限 |
+| SmolVLA | Goal、Spatial 每题首局 | 8/10、10/10 | 复用上面三题的首局，补齐其余任务 |
+| [X-VLA](https://huggingface.co/lerobot/xvla-libero) | Goal、Spatial | 10/10、10/10 | 各题一局，绝对控制，800 步上限 |
 | [Diffusion Policy](https://huggingface.co/iFaz/diffusion-libero_goal-seed3-15000) | Goal 0–9 | 0/10 | 与卡片同为零。批大小有差异，不据此否定整个方法 |
 
 另做过四个单局冒烟，Goal 0 上 ACT 100k、SmolVLA、X-VLA 成功，Diffusion Policy 失败。冒烟不计入表格或逐局 CSV。这里复现的是已训练策略的评测，没有从头训练，也没有复现整篇论文的全套得分。
+
+## 按原版任务核对首局
+
+每个套件的十个任务都跑，取各题 episode=0。下面是覆盖情况，不能作为多初态平均成功率。首局与上表的重复测试有交集，不能相加。Spatial 的共同目标是将黑碗放入盘中，简述列只写碗的起点。横线表示不在检查点的复测范围。任务顺序见 [LIBERO 任务清单](https://github.com/Lifelong-Robot-Learning/LIBERO/blob/8f1084e3132a39270c3a13ebe37270a43ece2a01/libero/libero/benchmark/libero_suite_task_map.py)。
+
+| 套件 | 任务编号与简述 | SmolVLA | X-VLA | Diffusion |
+|---|---|:---:|:---:|:---:|
+| Goal | 0 · 拉开中间抽屉 | 成功 | 成功 | 失败 |
+| Goal | 1 · 碗放上炉灶 | 成功 | 成功 | 失败 |
+| Goal | 2 · 酒瓶放到柜顶 | 成功 | 成功 | 失败 |
+| Goal | 3 · 开上层抽屉并放碗 | 成功 | 成功 | 失败 |
+| Goal | 4 · 碗放到柜顶 | 成功 | 成功 | 失败 |
+| Goal | 5 · 盘子推到炉灶前 | 失败 | 成功 | 失败 |
+| Goal | 6 · 奶油奶酪放碗里 | 失败 | 成功 | 失败 |
+| Goal | 7 · 开炉灶 | 成功 | 成功 | 失败 |
+| Goal | 8 · 碗放入盘子 | 成功 | 成功 | 失败 |
+| Goal | 9 · 酒瓶放到架上 | 成功 | 成功 | 失败 |
+| **Goal** | **各题首局** | **8/10** | **10/10** | **0/10** |
+| Spatial | 0 · 盘子和烤盅之间 | 成功 | 成功 | — |
+| Spatial | 1 · 烤盅旁 | 成功 | 成功 | — |
+| Spatial | 2 · 桌面中央 | 成功 | 成功 | — |
+| Spatial | 3 · 饼干盒上 | 成功 | 成功 | — |
+| Spatial | 4 · 柜子上层抽屉内 | 成功 | 成功 | — |
+| Spatial | 5 · 烤盅上 | 成功 | 成功 | — |
+| Spatial | 6 · 饼干盒旁 | 成功 | 成功 | — |
+| Spatial | 7 · 炉灶上 | 成功 | 成功 | — |
+| Spatial | 8 · 盘子旁 | 成功 | 成功 | — |
+| Spatial | 9 · 柜子顶上 | 成功 | 成功 | — |
+| **Spatial** | **各题首局** | **10/10** | **10/10** | — |
+
+SmolVLA 在 Goal 5、6 的首局用满 300 步仍失败。只看首局会漏掉 Spatial 5 的第三局失败。后续扩样要同时覆盖成功题与失败题，不按观察到的分数挑题。
+
+## 怎么看控制预算
+
+`video_frames` 来自本地原版评测录像。0.4.4 在 reset 后记录首帧，每步一次回调，导出时截取前 `done_index + 1` 帧。批大小 1 时帧数可用于核对发出的动作步数，包含初始图像，末帧不一定就是最终状态。初态稳定用的十次空动作在回调之前。这里按 OpenCV 实际读取帧数和容器声明长度双重核对。成功仍只看环境判定。
+
+- 原来两道取碗任务，SmolVLA 的 5 次成功分别为 97、97、94、92、93 步，一次失败耗尽 280 步。X-VLA 两次成功为 101、99 步。至少对这些外部策略，完成取碗不需要额外延长 220 步上限。
+- X-VLA 在 Goal 十题的成功轨迹长 77–178 步。额外的 800 步上限在这些具体轨迹上没有用满。不能由此推断给通用 VLM 更多步数会产生相同结果。
 
 ## 复现检查
 
@@ -74,9 +113,53 @@ export HF_HUB_OFFLINE=1
 
 [准备脚本](external_setup.py) 复制原版资产，保留 hf-libero 的 BDDL 和初态，在依赖副本中关闭文件日志。Windows 还需从 mujoco 包所在目录加载 DLL 并避免强制 EGL，脚本已处理这两处。Windows 用环境内的 Scripts/python.exe、分号分隔 PYTHONPATH、MUJOCO_GL=glfw。本机使用兼容 NumPy 1.26 的 PyArrow 21 覆盖较新的版本。未修改 LeRobot 评测、任务、奖励或策略实现。派生配置只去掉不兼容的空 pretrained_revision，并把依赖模型名改成本地路径。
 
+<details>
+<summary>Windows PowerShell 准备命令</summary>
+
+从仓库的 experiments/libero 目录在新会话执行。下面使用 PowerShell 7.3 以上和 uv，评测前保持同一会话。新建短路径可减少长路径问题。
+
+~~~powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$B = Join-Path $PWD '.local/external'
+New-Item -ItemType Directory -Path $B | Out-Null
+uv venv "$B/env" --python 3.11
+$py = "$B/env/Scripts/python.exe"
+$env:TORCH_HOME = "$B/torch-cache"
+$env:HF_HOME = "$B/hf-cache"
+$env:LIBERO_CONFIG_PATH = "$B/config"
+$env:NUMBA_CACHE_DIR = "$B/numba"
+$env:MPLCONFIGDIR = "$B/mpl"
+$env:MUJOCO_GL = 'glfw'
+$env:PYTHONUTF8 = '1'
+$env:HF_HUB_DISABLE_TELEMETRY = '1'
+$env:WANDB_MODE = 'disabled'
+uv pip install --python $py --no-deps torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu128
+'torch','torchvision','opencv-python','opencv-python-headless','rerun-sdk' | Set-Content "$B/excludes.txt" -Encoding ascii
+uv pip install --python $py --link-mode copy --excludes "$B/excludes.txt" --target "$B/deps" 'lerobot[libero,smolvla]==0.4.4' hf-libero==0.1.5 robosuite==1.4.0 gymnasium==1.4.0 gym==0.25.2 mujoco==3.3.0 numpy==1.26.4 numba==0.61.2 pyarrow==21.0.0 transformers==4.57.6 diffusers==0.35.2 huggingface-hub==0.35.3 'sympy>=1.13.3' networkx jinja2 'pillow>=10' h5py
+uv pip install --python $py --no-deps --target "$B/vision" opencv-python==4.10.0.84
+$env:PYTHONPATH = "$B/deps;$B/vision"
+& $py -c "import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name())"
+git clone https://github.com/Lifelong-Robot-Learning/LIBERO.git "$B/libero-src"
+git -C "$B/libero-src" checkout --detach 8f1084e3132a39270c3a13ebe37270a43ece2a01
+& $py external_setup.py "$B/libero-src"
+& $py -m unittest test_external
+foreach ($key in '100k','20k','smol','diffusion','xvla') { & $py external.py prepare $key }
+New-Item -ItemType Directory -Path "$env:TORCH_HOME/hub/checkpoints" | Out-Null
+$P = "$env:TORCH_HOME/hub/checkpoints/resnet18-f37072fd.pth"
+curl.exe -fL https://download.pytorch.org/models/resnet18-f37072fd.pth -o $P
+if ((Get-FileHash $P).Hash -ne 'f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec') { throw 'ResNet hash mismatch' }
+$env:HF_HUB_OFFLINE = '1'
+$R = "$B/runs"
+~~~
+
+下节的逐行评测命令将开头的 `python` 换成 `& $py`，跳过首行 Bash 变量定义。汇总用 `& $py external_report.py --frames` 后接所有正式输出目录，勿传入冒烟目录。不要将 Bash 换行符复制进 PowerShell。
+
+</details>
+
 ### 评测
 
-先运行到 smol10 可复核首批 36 局。运行到 xgoalb 合计 58 局。
+先运行到 smol10 可复核首批 36 局。运行到 xgoalb 合计 58 局。补齐 Goal 和 Spatial 为 83 局。
 
 ~~~bash
 R="$B/runs"
@@ -89,8 +172,13 @@ python external.py run xvla --suite libero_spatial --tasks 2 5 --episodes 1 --ou
 python external.py run diffusion --tasks 0 1 2 3 4 5 6 7 8 9 --episodes 1 --out "$R/diffgoal"
 python external.py run xvla --tasks 0 1 2 3 4 --episodes 1 --out "$R/xgoal"
 python external.py run xvla --tasks 5 6 7 8 9 --episodes 1 --out "$R/xgoalb"
-python external_report.py "$R/act100" "$R/act20" "$R/spatial" "$R/smol10" \
-  "$R/xspatial" "$R/diffgoal" "$R/xgoal" "$R/xgoalb" > "$B/reproduction.csv"
+python external.py run smol --tasks 1 2 3 4 5 6 7 8 9 --episodes 1 --out "$R/smolgoalrest"
+python external.py run smol --suite libero_spatial --tasks 0 1 3 4 6 7 8 9 --episodes 1 --out "$R/smolsprest"
+python external.py run xvla --suite libero_spatial --tasks 0 1 3 4 --episodes 1 --out "$R/xspresta"
+python external.py run xvla --suite libero_spatial --tasks 6 7 8 9 --episodes 1 --out "$R/xsprestb"
+python external_report.py --frames "$R/act100" "$R/act20" "$R/spatial" "$R/smol10" \
+  "$R/xspatial" "$R/diffgoal" "$R/xgoal" "$R/xgoalb" \
+  "$R/smolgoalrest" "$R/smolsprest" "$R/xspresta" "$R/xsprestb" > "$B/reproduction.csv"
 ~~~
 
 同一次调用使用的任务编号和分组也要保留。评测器每个进程设置一次随机种子，改变任务分组可能影响后续采样。显存紧张时减少单次创建的环境数，并记录分组差异。每次使用新目录。核对本地 manifest.json、local.log、eval_info.json 和视频。缺失权重、进程异常、缺局或重复局需单独记录，不能计作策略失败。不要上传原始日志、视频、权重或本地配置。对照 CSV 不包含路径。若不同机器结果不一致，先核对模型摘要、预处理、依赖版本、终止条件和实际初态，再讨论原因。

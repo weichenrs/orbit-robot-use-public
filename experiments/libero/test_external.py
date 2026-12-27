@@ -1,11 +1,13 @@
 """Contract tests with no models, simulation or downloads."""
 
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import MagicMock, patch
 
 from external import MODELS, arguments, extract
-from external_report import check_log, rows
+from external_report import check_log, rows, video_length
 
 
 class ExternalTests(unittest.TestCase):
@@ -113,3 +115,21 @@ class ExternalTests(unittest.TestCase):
         for policy in ("20k", "100k", "diffusion"):
             with self.assertRaises(ValueError):
                 arguments(policy, Path("weights"), Path("run"), "libero_10", [0], 1)
+
+    def test_recorder_checks_declared_video_length(self):
+        row = ("smol", "libero_goal", 0, 0, 1000, 1, 1.0)
+        with TemporaryDirectory() as folder, patch.dict(sys.modules, cv2=MagicMock()):
+            base = Path(folder)
+            with self.assertRaises(ValueError):
+                video_length(base, row)
+            video = base / "videos/libero_goal_0/eval_episode_0.mp4"
+            video.parent.mkdir(parents=True)
+            video.touch()
+            capture = sys.modules["cv2"].VideoCapture.return_value
+            capture.get.return_value = 2
+            capture.grab.side_effect = [True, True, False]
+            self.assertEqual(video_length(base, row), 2)
+            capture.grab.side_effect = [True, False]
+            with self.assertRaises(ValueError):
+                video_length(base, row)
+            self.assertEqual(capture.release.call_count, 2)

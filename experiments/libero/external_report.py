@@ -64,7 +64,28 @@ def check_log(path):
         raise ValueError("Upstream evaluation did not finish")
 
 
-def collect(dirs):
+def video_length(d, row):
+    """Count frames in the local 0.4.4 recording. Never follow paths in a report."""
+    import cv2
+
+    _, suite, idx, episode, *_ = row
+    path = d / "videos" / f"{suite}_{idx}" / f"eval_episode_{episode}.mp4"
+    if not path.is_file():
+        raise ValueError("No local recording for this episode")
+    video = cv2.VideoCapture(str(path))
+    try:
+        expected = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
+        actual = 0
+        while video.grab():
+            actual += 1
+    finally:
+        video.release()
+    if actual < 1 or actual != expected:
+        raise ValueError("Check incomplete video before reporting duration")
+    return actual
+
+
+def collect(dirs, frames=False):
     table = {}
     for d in dirs:
         check_log(d / "local.log")
@@ -76,15 +97,20 @@ def collect(dirs):
                 raise ValueError(
                     "Duplicate episode. Keep repeats and preflights separate."
                 )
-            table[ident] = row
+            table[ident] = (*row, video_length(d, row)) if frames else row
     return sorted(table.values())
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", nargs="+", type=Path)
+    parser.add_argument(
+        "--frames",
+        action="store_true",
+        help="Require and count every local eval recording with OpenCV",
+    )
     opts = parser.parse_args()
-    data = collect(opts.folders)
+    data = collect(opts.folders, frames=opts.frames)
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(FIELDS)
+    writer.writerow((*FIELDS, "video_frames") if opts.frames else FIELDS)
     writer.writerows(data)
