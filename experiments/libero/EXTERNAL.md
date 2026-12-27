@@ -1,0 +1,88 @@
+# 先复现外部策略 · LIBERO
+
+公开策略已在先前 Orbit 测过的两道取碗任务上完成闭环。SmolVLA 在 Spatial 03 成功 3/3，在 Spatial 06 成功 2/3。说明这两题有可运行的外部参照。先前 VLM 工具调用实验用不同的相机输入、动作接口和控制预算，不能据此计算 Orbit 增益。
+
+[逐局记录](external.csv) · [复测入口](external.py) · [统计复核](external_report.py) · [公司端指令](COMPANY.md)
+
+## 本机结果
+
+下表只计正式批次，task_id 从 0 开始。每个模型在一次运行中连续尝试，机器人动作全由已发布策略产生。没有人工点选、目标坐标、任务脚本、Orbit 或临时重试。
+
+| 公开权重 | LIBERO 任务 | 本机成功 | 参照及差异 |
+|---|---|---:|---|
+| [ACT 100k](https://huggingface.co/AmberHyunKIM/act_libero_goal_task0) | Goal 0 拉开中间抽屉 | 9/10 | 卡片 10/10。本机第 6 局失败 |
+| [ACT 20k](https://huggingface.co/AmberHyunKIM/act_libero_goal_task0_20k) | Goal 0 | 8/10 | 卡片 6/10。本机第 4、5 局失败 |
+| [SmolVLA](https://huggingface.co/lerobot/smolvla_libero) | Spatial 2、5 | 3/3、2/3 | 与旧实验同题，第二题第 3 局失败。小样本，不推断全套件 |
+| SmolVLA | Goal 0 | 10/10 | 使用同一抽屉任务的十局设置，不代表整个 Goal |
+
+另做过四个单局冒烟，Goal 0 上 ACT 100k、SmolVLA、X-VLA 成功，Diffusion Policy 失败。冒烟不计入表格或逐局 CSV。这里复现的是已训练策略的评测，没有从头训练，也没有复现整篇论文的全套得分。
+
+## 每项复现的边界
+
+- ACT 使用同一作者的两个单任务检查点，训练数据为抽屉任务的 43 条示范。遵循两张模型卡的评测命令，种子 1000，批大小 1，十局，明确设置 `n_action_steps=10`。检查点默认会连续执行 100 步。ACT 不读语言，不能用它证明通用指令理解。本机只复现了分数高低的方向，两项都没精确对齐。
+- SmolVLA 使用 LeRobot 发布的多任务策略，按其预处理器把 image 与 image2 依次映射为 camera1 与 camera2，加载配套的 [SmolVLM2](https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct)。每次执行 10 步，起始种子 1000。以实际下载的检查点为准，不套用其他 revision 的分数。
+- [Diffusion Policy](https://huggingface.co/iFaz/diffusion-libero_goal-seed3-15000) 是社区 15k 检查点。作者报告 Goal 十题各一局合计 0/10，评测批大小 4 大于每题局数 1，[当前版本参数检查](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/configs/default.py) 会拒绝。这里批大小改为 1，评测种子选 1000，保留原 DDPM 调度和每次执行 32 步。训练种子 3 与评测种子分开记录。这项只能算适配复测。
+- [X-VLA](https://huggingface.co/lerobot/xvla-libero) 按 [LeRobot 评测文档](https://huggingface.co/docs/lerobot/xvla) 使用绝对控制、每局上限 800 步、种子 142、批大小 1、每题一局。使用原版专用状态转换、图像预处理和 [BART 分词器](https://huggingface.co/facebook/bart-large)。选择任务子集，禁止与相对控制的默认预算直接排位。
+
+四类方法共五份权重。统一使用 [LeRobot 0.4.4 评测入口](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/scripts/lerobot_eval.py)，双相机为外视和腕视，另有机器人本体状态。默认处理器使用末端位置、轴角和夹爪关节，输出端为七维动作。X-VLA 使用单独的 [旋转和动作转换](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/policies/xvla/processor_xvla.py)。这些方法的视觉定位由已训练策略内部实现，没有外接物体检测器或从仿真读出目标位姿。ACT 和 Diffusion 不接收语言指令。用单任务、非语言策略验证执行链路，用语言条件策略观察多任务能力。
+
+**种子不等于初态编号。** [上游环境](https://github.com/huggingface/lerobot/blob/v0.4.4/src/lerobot/envs/libero.py) 在 reset 时递增初态编号，提前终止还会调用一次 reset。两条轨迹一旦出现不同终止行为，后续同序号局就可能使用不同初态。CSV 中 episode 是各题局序，start_seed 是命令起始种子。每局成功取 eval_info.json 的 successes，核对 max_rewards 和 overall。不能把这些连续十局当成逐局配对。默认 Goal 300 步，Spatial 280 步，原 Orbit 为 220 步。旧实验只作背景。
+
+## 在另一台 GPU 机器复测
+
+以下是 Linux + CUDA 的迁移命令，工作目录为仓库的 `experiments/libero`，需 uv 和 Git。用全新目录，任一步失败就停。不要安装到原 Orbit 环境。实测平台是 Windows、RTX 5060 Ti、Python 3.11.18、CUDA 版 PyTorch 2.10.0、torchvision 0.25.0、GLFW。Linux EGL 和全新联网安装仍需独立验证。本机通过固定 revision 的 HTTPS 文件下载并校验，下面的 prepare 使用 Hub 客户端。模型及分词器的固定版本和摘要见 [external.py](external.py)。
+
+~~~bash
+set -eu
+B="$PWD/.local/external"
+mkdir -p "$B"
+uv venv "$B/env" --python 3.11
+source "$B/env/bin/activate"
+export HF_HOME="$B/hf-cache" TORCH_HOME="$B/torch-cache"
+export LIBERO_CONFIG_PATH="$B/config" MUJOCO_GL=egl
+export NUMBA_CACHE_DIR="$B/numba" MPLCONFIGDIR="$B/mpl"
+export HF_HUB_DISABLE_TELEMETRY=1 WANDB_MODE=disabled
+uv pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu128
+printf '%s\n' torch torchvision opencv-python opencv-python-headless rerun-sdk > "$B/excludes.txt"
+uv pip install --link-mode copy --excludes "$B/excludes.txt" --target "$B/deps" \
+  'lerobot[libero,smolvla]==0.4.4' hf-libero==0.1.5 robosuite==1.4.0 \
+  gymnasium==1.4.0 gym==0.25.2 mujoco==3.3.0 numpy==1.26.4 numba==0.61.2 \
+  pyarrow==21.0.0 transformers==4.57.6 diffusers==0.35.2 huggingface-hub==0.35.3 \
+  'sympy>=1.13.3' networkx jinja2 'pillow>=10' h5py
+uv pip install --target "$B/vision" --no-deps opencv-python==4.10.0.84
+export PYTHONPATH="$B/deps:$B/vision"
+python -c "import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name())"
+git clone https://github.com/Lifelong-Robot-Learning/LIBERO.git "$B/libero-src"
+git -C "$B/libero-src" checkout --detach 8f1084e3132a39270c3a13ebe37270a43ece2a01
+python external_setup.py "$B/libero-src"
+python -m unittest test_external
+for key in 100k 20k smol diffusion xvla; do python external.py prepare "$key"; done
+mkdir -p "$TORCH_HOME/hub/checkpoints"
+P="$TORCH_HOME/hub/checkpoints/resnet18-f37072fd.pth"
+curl -fL https://download.pytorch.org/models/resnet18-f37072fd.pth -o "$P"
+echo "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec  $P" | sha256sum -c -
+export HF_HUB_OFFLINE=1
+~~~
+
+[准备脚本](external_setup.py) 复制原版资产，保留 hf-libero 的 BDDL 和初态，在依赖副本中关闭文件日志。Windows 还需从 mujoco 包所在目录加载 DLL 并避免强制 EGL，脚本已处理这两处。Windows 用环境内的 Scripts/python.exe、分号分隔 PYTHONPATH、MUJOCO_GL=glfw。本机使用兼容 NumPy 1.26 的 PyArrow 21 覆盖较新的版本。未修改 LeRobot 评测、任务、奖励或策略实现。派生配置只去掉不兼容的空 pretrained_revision，并把依赖模型名改成本地路径。
+
+### 评测
+
+先运行到 smol10 即可复核首批 36 局。后续批次在完成后单独入表。
+
+~~~bash
+R="$B/runs"
+python external.py run 100k --episodes 1 --out "$R/pilot1"
+python external.py run 100k --out "$R/act100"
+python external.py run 20k --out "$R/act20"
+python external.py run smol --suite libero_spatial --tasks 2 5 --episodes 3 --out "$R/spatial"
+python external.py run smol --out "$R/smol10"
+python external.py run xvla --suite libero_spatial --tasks 2 5 --episodes 1 --out "$R/xspatial"
+python external.py run diffusion --tasks 0 1 2 3 4 5 6 7 8 9 --episodes 1 --out "$R/diffgoal"
+python external.py run xvla --tasks 0 1 2 3 4 --episodes 1 --out "$R/xgoal"
+python external.py run xvla --tasks 5 6 7 8 9 --episodes 1 --out "$R/xgoalb"
+python external_report.py "$R/act100" "$R/act20" "$R/spatial" "$R/smol10" \
+  "$R/xspatial" "$R/diffgoal" "$R/xgoal" "$R/xgoalb" > "$B/reproduction.csv"
+~~~
+
+每次使用新目录。核对本地 manifest.json、local.log、eval_info.json 和视频。缺失权重、进程异常、缺局或重复局需单独记录，不能计作策略失败。不要上传原始日志、视频、权重或本地配置。对照 CSV 不包含路径。若不同机器结果不一致，先核对模型摘要、预处理、依赖版本、终止条件和实际初态，再讨论原因。

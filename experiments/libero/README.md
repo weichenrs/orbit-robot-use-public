@@ -1,6 +1,8 @@
 # 在另一台机器上复测 Orbit · LIBERO
 
-**到另一台机器复测时，先看[可直接复制给 Codex 的公司端指令](COMPANY.md)。**
+**先复现外部基线。** 从 [ACT、SmolVLA、Diffusion Policy 和 X-VLA](EXTERNAL.md) 开始，使用上游 LeRobot 评测器和公开权重。另见[公司端可复制指令](COMPANY.md)。
+
+## 早期 Orbit 实验（暂缓扩展）
 
 目标是比较同一视觉模型在相同初态和预算下，加入动作复查后能否完成更多原始任务。[当前结果和限制](RESULTS.md) · [配对汇总](baseline.csv) · [新初态定位诊断](first-frame.csv) · [独立检测与自由报点对照](PERCEPTION.md) · [十题相机实验与动作回执](FOLLOWUP.md) · [深度抓取筛查](DEPTH.md)
 

@@ -1,0 +1,104 @@
+"""Contract tests with no models, simulation or downloads."""
+
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from external import MODELS, arguments, extract
+from external_report import check_log, rows
+
+
+class ExternalTests(unittest.TestCase):
+    def test_published_act_settings(self):
+        for name in ("20k", "100k"):
+            args = arguments(name, Path("model"), Path("run"), "libero_goal", [0], 10)
+            for option in (
+                "--policy.device=cuda",
+                "--policy.n_action_steps=10",
+                "--seed=1000",
+                "--eval.n_episodes=10",
+                "--eval.batch_size=1",
+                "--env.task_ids=[0]",
+            ):
+                self.assertIn(option, args)
+            with self.assertRaises(ValueError):
+                arguments(name, Path("model"), Path("run"), "libero_goal", [1], 10)
+
+    def test_smol_original_camera_names(self):
+        args = arguments(
+            "smol", Path("model"), Path("run"), "libero_spatial", [2, 5], 1
+        )
+        self.assertIn("--env.task_ids=[2,5]", args)
+        self.assertIn(
+            '"observation.images.image2":"observation.images.camera2"', args[-1]
+        )
+
+    def test_counts_failures_and_rejects_missing_results(self):
+        report = {
+            "per_task": [
+                {
+                    "task_group": "libero_goal",
+                    "task_id": 0,
+                    "metrics": {"successes": [False, True]},
+                }
+            ]
+        }
+        self.assertEqual(extract(report, "libero_goal", [0], 2), {0: [0, 1]})
+        with self.assertRaises(ValueError):
+            extract(report, "libero_goal", [0, 1], 2)
+        with self.assertRaises(ValueError):
+            extract(report, "libero_goal", [0], 3)
+        report["per_task"][0]["metrics"]["successes"] = [True, None]
+        with self.assertRaises(ValueError):
+            extract(report, "libero_goal", [0], 2)
+
+    def test_xvla_recipe(self):
+        args = arguments(
+            "xvla", Path("model"), Path("run"), "libero_spatial", [2, 5], 1
+        )
+        for flag in (
+            "--env.control_mode=absolute",
+            "--env.episode_length=800",
+            "--seed=142",
+        ):
+            self.assertIn(flag, args)
+
+    def test_export_rejects_bad_aggregates_and_reward_disagreement(self):
+        meta = {
+            "model": MODELS["100k"],
+            "suite": "libero_goal",
+            "tasks": [0],
+            "count": 2,
+            "seed": 1000,
+        }
+        metrics = {"max_rewards": [1.0, 0.0], "successes": [True, False]}
+        info = {
+            "per_task": [
+                {"task_id": 0, "task_group": "libero_goal", "metrics": metrics}
+            ],
+            "overall": {"n_episodes": 2, "pc_success": 50.0},
+        }
+        self.assertEqual(
+            rows(meta, info)[1], ("100k", "libero_goal", 0, 1, 1000, 0, 0.0)
+        )
+        info["overall"]["pc_success"] = 100
+        with self.assertRaises(ValueError):
+            rows(meta, info)
+        info["overall"]["pc_success"] = 50
+        metrics["max_rewards"][1] = 1
+        with self.assertRaises(ValueError):
+            rows(meta, info)
+
+    def test_exclude_incomplete_or_partial_loads(self):
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "local.log"
+            for content in (
+                b"loading",
+                b"Missing key(s) when loading model: [x]\nEnd of eval",
+                b"Unexpected key(s) when loading model: [y]\nEnd of eval",
+            ):
+                log.write_bytes(content)
+                with self.assertRaises(ValueError):
+                    check_log(log)
+            log.write_bytes(b"INFO End of eval\n")
+            check_log(log)

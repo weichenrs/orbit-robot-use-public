@@ -1,6 +1,18 @@
 # 公司端复测指令
 
-以下整段可以直接交给另一台机器上的 Codex。先在已有模型服务上做低成本检查，得到许可后再运行可能计费的测试。安装细节、接口参数和完整命令见 [README](README.md)，已知失败见 [RESULTS](RESULTS.md)。
+## 当前优先级 · 先复现外部策略
+
+~~~text
+仅在公开 Panda 仿真和允许的本机 GPU 上执行，无需业务数据、真机、模型服务或 API key。使用 https://github.com/weichenrs/orbit-robot-use-public.git 的 experiment/libero-vlm-transfer 分支（PR #50）。先检查现有工作区和项目规则，在新目录克隆或新建独立 worktree，记录实际 HEAD。进入 experiments/libero，读 EXTERNAL.md。以下不涉及任何 Orbit 策略或调参。
+
+按文档新建隔离环境，核对上游 LIBERO 提交、模型 revision 和权重摘要。先用 ACT 100k 在 Goal 的 task_id=0 冒烟，再用新输出目录跑 ACT 100k 和 20k 的十局模型卡配方。分别复测 SmolVLA、X-VLA、Diffusion Policy，严格保留各自相机映射、控制方式、步数、种子与任务范围。资源受限就串行，单独标注任何改动；不要用 CPU 代替 GPU。仅用 LeRobot 的 eval_info.json 计分，不导入仓库自定义控制器，不手动接管，不丢失败，不把冒烟并入正测。
+
+运行 external_report.py，交叉检查逐局判定、奖励和总分。报告环境、各模型成功数与分母、模型卡差异和无法复现的具体原因。只分享核验过的无路径统计。日志、视频、权重和本机配置留在本地。暂不加 Orbit，不改提示词，不接付费服务。若复现有出入，优先复核版本、初态推进、动作模式和评测脚本。
+~~~
+
+## 历史指令 · 后续才使用的 VLM 服务对照
+
+先在已有模型服务上做低成本检查，得到许可后再运行可能计费的测试。安装细节、接口参数和完整命令见 [README](README.md)，已知失败见 [RESULTS](RESULTS.md)。
 
 ## 复制给 Codex
 

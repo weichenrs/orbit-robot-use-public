@@ -2,6 +2,8 @@
 
 [安装与命令](README.md) · [原版固定提交](https://github.com/Lifelong-Robot-Learning/LIBERO/tree/8f1084e3132a39270c3a13ebe37270a43ece2a01) · [OpenVLA 评测设置参考](https://github.com/openvla/openvla/blob/main/experiments/robot/libero/run_libero_eval.py)
 
+当前先[复现外部基线并保留逐局判定](EXTERNAL.md)。下文的 0/4 使用不同的观测、动作和步数预算，不能与外部策略分数相减。
+
 ## 第一轮 · 闭环配对
 
 本机 Qwen3-VL-8B-Instruct，文本 Q4_K_M，视觉投影 Q8_0，llama.cpp b13569，Vulkan GPU 推理。任务为原版 Spatial 03 桌面取碗、06 从白色烤盅上取碗。每题用初态下标 0、1，在相同初态上按 AB、BA、BA、AB 交替，顺序见 [baseline.csv](baseline.csv)。本轮先于多服务适配完成。之前另有开发预检和两次启动性能中断，均未形成完整对照。初态 0 曾用于调试，按开发集解释。
