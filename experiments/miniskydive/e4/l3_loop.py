@@ -185,16 +185,13 @@ async def drive(page, voice, log, opts):
     q = asyncio.Queue(maxsize=1)
     client = await page.context.new_cdp_session(page)
 
-    async def pixels(event):
+    def pixels(event):
         if q.full():
             q.get_nowait()
         q.put_nowait((time.monotonic(), event["data"]))
-        await client.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
-
-    client.on("Page.screencastFrame", pixels)
-    await client.send(
-        "Page.startScreencast", {"format": "jpeg", "quality": 85, "everyNthFrame": 1}
-    )
+        acknowledgments.create_task(
+            client.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
+        )
 
     async def shot():
         started = time.monotonic()
@@ -209,6 +206,28 @@ async def drive(page, voice, log, opts):
         assert a.shape == (800, 1280, 3)
         return a
 
+    # Stop receiving new frames before draining acknowledgments. Otherwise the
+    # download UI can generate a frame while the browser is already closing.
+    try:
+        async with asyncio.TaskGroup() as acknowledgments:
+            client.on("Page.screencastFrame", pixels)
+            try:
+                await client.send(
+                    "Page.startScreencast",
+                    {"format": "jpeg", "quality": 85, "everyNthFrame": 1},
+                )
+                try:
+                    await control(page, voice, log, opts, shot, t0)
+                except (RuntimeError, KeyError, TimeoutError) as error:
+                    log("controller-stop", repr(error))
+            finally:
+                client.remove_listener("Page.screencastFrame", pixels)
+                await client.send("Page.stopScreencast")
+    finally:
+        await client.detach()
+
+
+async def control(page, voice, log, opts, shot, t0):
     key = page.keyboard.press
 
     async def goto(x, y, duration):
@@ -289,7 +308,6 @@ async def drive(page, voice, log, opts):
         if placed == 5:
             break
     log("done", placed)
-    await client.send("Page.stopScreencast")
 
 
 async def play_match(page, env, root, model, play, seconds, guard):
@@ -325,10 +343,7 @@ async def match(opts, model, base):
                 await asyncio.wait_for(voice.ready.wait(), 10)
                 await page.click("#start")
                 log("start")
-                try:
-                    await drive(page, voice, log, opts)
-                except (RuntimeError, KeyError, TimeoutError) as error:
-                    log("controller-stop", repr(error))
+                await drive(page, voice, log, opts)
                 await page.wait_for_selector("#download", timeout=205000)
                 async with page.expect_download() as ev:
                     await page.click("#download")

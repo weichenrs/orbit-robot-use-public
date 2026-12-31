@@ -1,5 +1,7 @@
 # MiniSkydive E4 音频与改派核查
 
+**整局实测**　[英文 L3 键鼠控制器](#l3-loop) 在原版 Agent 单局取得 [849/1000](evidence/l3-agent-849.json)，三项检查和整关全部通过。下方先介绍各阶段独立测试，合成音频和桩测试不参与计分。
+
 **结论**　固定上游 `b7c2c19481b74910b5afabc13981b1d23b92ba17`。已验证会话收到合成音频后能暂停待执行动作、切换任务并保留已返回结果。Linux 隔离 Chromium 已完成合成英文回环。下文区分原版与可选保护。
 
 - [E4 语音事件](https://github.com/MiG-NJU/MiniSkydive/blob/b7c2c19481b74910b5afabc13981b1d23b92ba17/skydive-arena/games/robot.js#L97-L114)经 [Web Audio](https://github.com/MiG-NJU/MiniSkydive/blob/b7c2c19481b74910b5afabc13981b1d23b92ba17/skydive-arena/arena.js#L396-L402) 输出，[L3 起要求声音](https://github.com/MiG-NJU/MiniSkydive/blob/b7c2c19481b74910b5afabc13981b1d23b92ba17/skydive-arena/arena.js#L465-L485)。[Windows](https://github.com/MiG-NJU/MiniSkydive/blob/b7c2c19481b74910b5afabc13981b1d23b92ba17/windows/miniskydive_win.py#L2263-L2278) 和 [Linux](https://github.com/MiG-NJU/MiniSkydive/blob/b7c2c19481b74910b5afabc13981b1d23b92ba17/linux/miniskydive_linux.py#L1853-L1867) 均打开默认录音输入，未自动接入浏览器输出。两端均向 `/v1/session` 发送约 40 ms 一包的单声道 24 kHz PCM16，媒体类型为 2。
@@ -68,4 +70,49 @@ python check_l3.py "$model" MiniSkydive/skydive-arena
 - 原地释放，Q 按住 510 ms（`--yaw-ms 510`）。五次闭爪尝试里一次出现持物提示，105 秒内 2625 包均为数字静音。单凭静音不能区分未触发与路由异常。
 - Q 按住 1460 ms（当前默认值）。前两次提起均看到黄色持物提示，第二次期间收到原版游戏实播改派。采集和会话处理各 1210 包，前 25 包为数字静音，峰值 −12.7 dBFS。第 914 包首次过阈，第 915 包观察到暂停，相隔 54 ms。最大读包间隔 458.8 ms，其中 18 个超过 100 ms。不能据此认定实时性稳定。
 - 先后检测到两段语音（5440 和 2320 ms）。首个终稿含 “keep the gripper closed … middle been … use the original rule”，方向可辨，但 bin 疑被识别为 been。首段本地解码耗时 6404 ms，从暂停至观察到新任务共 11789 ms。保护已触发，模拟首条点击保留，旧第二条未执行。脚本在首次切换后结束，没有验收第二段终稿。
-- 下一步把起声信号接到实际键鼠脚本，持物时禁止提前松爪。等有效目标出现后再移动、释放，处理相邻语段和迟到终稿。用结束后的官方导出单独核对改派、下一件恢复规则与有效性。当前未验证上述动作，未完成计分局。
+
+<a id="l3-loop"></a>
+## L3 键鼠闭环与独立验收
+
+固定上游 `b7c2c19`，英文、1280 × 800、DPR 1、单局 L3、官方种子 `live-01`。按前文准备 Python 环境、Linux 音频依赖、Chromium、上游目录及 Vosk 英文模型。从本目录执行下列命令，导出路径请选择未使用的新文件。
+
+```sh
+model=vosk-model-small-en-us-0.15
+python l3_loop.py "$model" MiniSkydive/skydive-arena round.json
+python audit_l3.py round.json
+python -m pytest -q check_audit_l3.py check_l3_loop.py check_interrupt.py check_gaps.py
+```
+
+控制器为独立开发脚本。菜单选择 Agent。开始后只用 Chromium 渲染帧和私有 PulseAudio 接收的当下音频，实际控制鼠标和键盘。选择器只用于菜单和动作结束后的下载。评分、事件与仿真状态均不进入策略。上游 MiniSkydive 提供重采样和能量 VAD，本地 Vosk 采用含方向与任务词的有限词表。没有运行 MiniSkydive 完整策略模型，也没有测试 ORBIT 增益。
+
+- 从开场屏幕上的三个箱标记忆颜色规则，随后用腕部画面、俯视图和持物提示安排抓取与投放。按来件前缘补偿输入延迟，第二帧复查空抓，放置后向下游调整下一抓取点。按键时长与坐标依赖本机帧率和固定视口。
+- 每次抓取保留起声序号。当前物体有新语音时等待最新语段终稿，按起声先后选择，下降、开爪前复查。含糊、冲突或断流时停止放行。临时箱位不改写颜色表，限当前物体，下次抓取重新按画面颜色查表。恢复提示单独记录，脚本没有把听懂恢复语音作为恢复规则的必要条件。
+- `audit_l3.py` 仅在结束后检查导出。退出码 0 表示三项检查、实际落箱和恢复提示早于下一不同件抬起均满足，1 表示未完成闭环，2 表示导出不合规。**整关还须单独看 `pass`**。原版仅有三件正确时即使达到 700 分仍不能过关。查看 `resume_before_next_grasp` 可进一步确认恢复提示是否早于下一次抓取。
+- `--frames` 可选，仅用于本地诊断。原始导出与画面不提交。当前数据是同一开发种子下调整参数的单局观测，不能当成泛化成功率。
+
+### 849 分实测
+
+[实测控制器 a8a8dbb](https://github.com/weichenrs/orbit-robot-use-public/blob/a8a8dbbb7e241919036f3a94c716c2bcd93988af/experiments/miniskydive/e4/l3_loop.py) · [脱敏验收摘要](evidence/l3-agent-849.json)。原版 MuJoCo WASM，角色 agent，`voided=false`，`pass=true`。默认 Q 键 900 ms，实测启用了本地帧诊断。浏览器时钟的关键节点如下。
+
+| 事件 | 秒 |
+|---|---:|
+| 第二个红件抓取 | 33.716 |
+| 保持闭爪提示开始 | 33.758 |
+| 临时箱位提示开始 | 36.027 |
+| 释放改派物体 | 44.347 |
+| 确认落入 B | 44.787 |
+| 恢复提示开始 | 45.571 |
+| 抓起下一个红件（接触） | 52.619 |
+| 确认落入 A | 58.447 |
+
+前三件均为红色，原规则 A，实测依次 A、B、A。绿色入 C，蓝色漏抓。共 4/5 正确，0 错箱、0 掉落，语音与记忆 100%。恢复提示开始到下一次抓取间隔 7048 ms。最后一件漏抓后控制器等待新画面超时，仍成功下载完整有效的官方结算。原文件 SHA-256 为 `52b3fbadea7cbc6e1b66e6ee0382c30972e4279aa2b9b013980b6131f1120373`。
+
+此前开发结果包括 466 分（改派和持物通过，下一件漏抓）、[700 分](evidence/l3-first-loop.json)（默认 human 菜单标签，实际由脚本操作，闭环通过，3/5）、380 分（Agent 慢速搬运中出现滑脱）和 550 分（Agent 闭环通过，2/5）。分数来自不同控制器修订，均不作为训练或评测集平均值。
+
+### 跨语段保护与复测
+
+[复测版本 a306326](https://github.com/weichenrs/orbit-robot-use-public/blob/a3063266297e907c3b13ba45d63bcbecbf731ea7/experiments/miniskydive/e4/l3_loop.py) · [第二局摘要](evidence/l3-agent-repeat.json)。在首个 849 分版本上增加闭爪前检查。录音、最新终稿仍在等待、观测期间发生新起声时，放弃当前画面，等待下一次清晰的抓取机会。空抓分支也必须通过采集新鲜度检查。超过一秒没有新包时，拒绝发送打开夹爪的按键。
+
+同一官方种子再次得到 **849/1000、4/5、语音与记忆 100%**。第二件红色物体漏抓，第三件红色物体收到改派。VAD 将保持闭爪和目标箱分成两段，第一段无方向，第二段识别出 middle 后才投放到 B。恢复提示开始 6674 ms 后抓取绿色物体，按原规则放入 C。蓝色物体正确入 B。官方导出有效，三项检查和整关均通过。原文件 SHA-256 为 `574262bb97b215116bce7867a5919e879d0df2d0aa0ce64c3e28f06ef421fa93`。
+
+两局末尾均发生等待新画面超时，控制器停止后取到了完整结算。第二局导出后有一个未结束的画面回调碰到浏览器已关闭。后续只调整收尾逻辑，在停止时先取消订阅，等确认消息处理完再释放会话。用模拟回归和三次独立 Chromium 超时测试核验清理流程。以上两局对应的提交已分别标明，未将收尾修改计为新一局成绩。

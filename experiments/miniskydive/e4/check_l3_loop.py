@@ -100,3 +100,41 @@ def test_empty_grasp_does_not_open_on_uncertainty(failure):
     with pytest.raises(RuntimeError):
         asyncio.run(bus.open_empty(0, key))
     key.assert_not_awaited()
+
+
+def test_frame_timeout_drains_pending_ack_before_detach(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import l3_loop
+
+    events = []
+
+    class Frames:
+        def on(self, name, callback):
+            self.send_frame = callback
+
+        def remove_listener(self, name, callback):
+            assert self.send_frame is callback
+            self.send_frame = None
+
+        async def send(self, name, params=None):
+            if name == "Page.startScreencast":
+                self.send_frame({"sessionId": 7, "data": ""})
+            if name == "Page.screencastFrameAck":
+                assert params == {"sessionId": 7}
+                await asyncio.sleep(0.01)
+            if name == "Page.stopScreencast":
+                assert self.send_frame is None
+            events.append(name)
+
+        async def detach(self):
+            events.append("detach")
+
+    page = SimpleNamespace(
+        context=SimpleNamespace(new_cdp_session=AsyncMock(return_value=Frames()))
+    )
+    monkeypatch.setattr(l3_loop, "control", AsyncMock(side_effect=TimeoutError))
+    asyncio.run(l3_loop.drive(page, None, lambda *args: None, None))
+    assert events[-1] == "detach"
+    assert "Page.stopScreencast" in events and "Page.screencastFrameAck" in events
