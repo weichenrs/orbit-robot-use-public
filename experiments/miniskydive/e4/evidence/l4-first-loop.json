@@ -1,0 +1,96 @@
+{
+  "valid": true,
+  "pass": false,
+  "closed_loop": true,
+  "score": 750,
+  "correct": 4,
+  "checks": {
+    "reroute": true,
+    "hold": true,
+    "resume": true,
+    "flash": true
+  },
+  "errors": [],
+  "role": "agent",
+  "level": 4,
+  "seconds": 72.88,
+  "outcomes": [
+    {
+      "item": 0,
+      "color": "blue",
+      "expected": "A",
+      "where": "A",
+      "result": "correct"
+    },
+    {
+      "item": 1,
+      "color": "green",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 2,
+      "color": "green",
+      "expected": "B",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 3,
+      "color": "green",
+      "expected": "C",
+      "where": "C",
+      "result": "correct"
+    },
+    {
+      "item": 4,
+      "color": "red",
+      "expected": "C",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 5,
+      "color": "blue",
+      "expected": "A",
+      "where": "A",
+      "result": "correct"
+    }
+  ],
+  "releases_while_closed": [
+    {
+      "item": 4,
+      "simulation_s": 57
+    }
+  ],
+  "official_four": true,
+  "clean_six": false,
+  "flash_item": 3,
+  "first_pair_lift": 3,
+  "pair_lift_order": [
+    3
+  ],
+  "rerouted_item": 3,
+  "temporary_bin": "C",
+  "next_item": 5,
+  "original_bin": "A",
+  "resume_before_next_grasp": true,
+  "resume_to_next_lift_ms": 16093,
+  "browser_ms": {
+    "pair_spawn": 33189,
+    "flash_voice": 33710,
+    "flash_on": 35739,
+    "flash_off": 36917,
+    "first_pair_lift": 45497,
+    "reroute_lift": 45497,
+    "hold_voice": 45547,
+    "bin_voice": 47794,
+    "release": 56233,
+    "resume_voice": 57388,
+    "next_grasp": 73477,
+    "next_lift": 73481,
+    "reroute_settle": 56233,
+    "next_settle": 77821
+  }
+}

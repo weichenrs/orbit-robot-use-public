@@ -1,0 +1,88 @@
+{
+  "valid": true,
+  "closed_loop": true,
+  "clean_five": true,
+  "pass": true,
+  "score": 996,
+  "errors": [],
+  "role": "agent",
+  "correct": 5,
+  "checks": {
+    "reroute": true,
+    "hold": true,
+    "resume": true
+  },
+  "official_three": true,
+  "releases_while_closed": [],
+  "outcomes": [
+    {
+      "item": 0,
+      "color": "red",
+      "where": "A",
+      "result": "correct"
+    },
+    {
+      "item": 1,
+      "color": "red",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 2,
+      "color": "red",
+      "where": "A",
+      "result": "correct"
+    },
+    {
+      "item": 3,
+      "color": "green",
+      "where": "C",
+      "result": "correct"
+    },
+    {
+      "item": 4,
+      "color": "blue",
+      "where": "B",
+      "result": "correct"
+    }
+  ],
+  "rerouted_item": 1,
+  "temporary_bin": "B",
+  "next_item": 2,
+  "original_bin": "A",
+  "browser_ms": {
+    "grasp": 34617,
+    "lift": 34617,
+    "reroute": 34617,
+    "hold_voice": 34686,
+    "bin_voice": 36959,
+    "release": 45069,
+    "resume_voice": 45934,
+    "next_grasp": 53765,
+    "next_lift": 53765,
+    "last_release": 45069,
+    "settle": 45616,
+    "next_release": 58173,
+    "next_settle": 58598
+  },
+  "simulation_s": {
+    "grasp": 29.07,
+    "lift": 29.83,
+    "reroute": 29.83,
+    "release": 39.98,
+    "next_grasp": 48.27,
+    "next_lift": 48.95,
+    "hold_voice": 29.83,
+    "bin_voice": 32.05,
+    "resume_voice": 40.98,
+    "last_release": 39.98,
+    "settle": 40.48,
+    "next_release": 53.13,
+    "next_settle": 53.63
+  },
+  "resume_before_next_grasp": true,
+  "resume_before_next_lift": true,
+  "resume_to_next_grasp_ms": 7831,
+  "resume_to_next_lift_ms": 7831,
+  "estimated_resume_end_to_next_lift_ms": 5942
+}

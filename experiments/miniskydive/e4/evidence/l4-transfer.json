@@ -1,0 +1,77 @@
+{
+  "valid": true,
+  "pass": false,
+  "closed_loop": false,
+  "score": 562,
+  "correct": 3,
+  "checks": {
+    "reroute": true,
+    "hold": true,
+    "resume": false,
+    "flash": true
+  },
+  "errors": [
+    "official resume failed",
+    "ValueError: no distinct lift after release"
+  ],
+  "role": "agent",
+  "level": 4,
+  "seconds": 72.43,
+  "outcomes": [
+    {
+      "item": 0,
+      "color": "blue",
+      "expected": "A",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 1,
+      "color": "green",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 2,
+      "color": "green",
+      "expected": "B",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 3,
+      "color": "green",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 4,
+      "color": "red",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 5,
+      "color": "blue",
+      "expected": "A",
+      "where": "missed",
+      "result": "missed"
+    }
+  ],
+  "releases_while_closed": [
+    {
+      "item": 0,
+      "simulation_s": 14.52
+    }
+  ],
+  "official_four": false,
+  "clean_six": false,
+  "flash_item": 3,
+  "first_pair_lift": 3,
+  "pair_lift_order": [
+    3
+  ]
+}
