@@ -114,16 +114,27 @@ class Intercom:
         finally:
             await stop(proc)
 
+    def check_capture(self):
+        if time.monotonic() - self.last > 1:
+            raise RuntimeError("capture stalled")
+
+    async def open_empty(self, before, key):
+        self.check_capture()
+        if self.started != before or self.recording:
+            raise RuntimeError("voice without hold")
+        await key("Space")
+
     async def destination(self, before, normal):
         end = time.monotonic() + 18
         while time.monotonic() < end:
-            if time.monotonic() - self.last > 1:
-                raise RuntimeError("capture stalled")
-            if self.started == before:
-                return normal
-            for i, text in self.heard:
-                if i > before and target(text):
-                    return target(text)
+            self.check_capture()
+            if not self.recording:
+                if self.started == before:
+                    return normal
+                # Sequence IDs follow speech onset, not ASR completion order.
+                latest = next((text for i, text in self.heard if i == self.started), None)
+                if latest and target(latest):
+                    return target(latest)
             await asyncio.sleep(0.04)
         raise RuntimeError("Unresolved speech while holding. Keep gripper closed.")
 
@@ -210,26 +221,30 @@ async def drive(page, voice, log, opts):
         if color(a[454:475, 960:1020]):
             break
     await key("q", delay=opts.yaw)
-    await goto(1030, 464, 0.32)
+    await goto(1018, 464, 0.39)
     await key("s", delay=1620)
     placed = 0
-    station = 1030
-    while time.monotonic() - t0 < 94 and placed < 5:
+    station = 1018
+    while time.monotonic() - t0 < 96 and placed < 5:
         a = await shot()
         if not aligned(a):
-            continue
+            # Anticipate input lag when the leading edge enters the wrist reticle.
+            edge = color(a[229:252, 1040:1120])
+            if not edge or edge != color(a[292:324, 1040:1120]):
+                continue
+            await asyncio.sleep(0.12)
         before = voice.started
         log("close", before)
         await key("Space")
-        await asyncio.sleep(0.36)
+        await asyncio.sleep(0.31)
         await key("w", delay=770)
         a = await shot()
         if not holding(a):
+            a = await shot()
+        if not holding(a):
             log("empty")
-            if voice.started != before:
-                raise RuntimeError("voice without hold")
-            await key("Space")
-            await key("s", delay=1750)
+            await voice.open_empty(before, key)
+            await key("s", delay=1670)
             continue
         c = color(a[150:290, 1010:1150])
         normal = rules[c]
@@ -237,7 +252,7 @@ async def drive(page, voice, log, opts):
         # Allow onset to arrive before starting the transfer.
         await asyncio.sleep(0.5)
         dest = await voice.destination(before, normal)
-        await goto(BINS[dest], 531, 1.32)
+        await goto(BINS[dest], 531, 1.38)
         # Recheck for late onset before lowering or opening.
         actual = await voice.destination(before, normal)
         if actual != dest:
@@ -252,9 +267,9 @@ async def drive(page, voice, log, opts):
         placed += 1
         await asyncio.sleep(0.26)
         await key("w", delay=725)
-        station = min(1150, station + (76 if voice.started > before else 10))
-        await goto(station, 464, 1.65)
-        await key("s", delay=1800)
+        station = min(1150, station + (70 if voice.started > before else 25))
+        await goto(station, 464, 1.28)
+        await key("s", delay=1720)
         if placed == 5:
             break
     log("done", placed)
@@ -280,6 +295,7 @@ async def match(opts, model, base):
         for selector in [
             '[href="#robot"]',
             "#choose",
+            "#role [data-value=agent]",
             "#mode [data-value=single]",
             '#level [data-value="3"]',
             "#save",
