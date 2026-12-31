@@ -252,8 +252,8 @@ def _audit(d, out):
     # Keep upstream operation order. For 5/6 with three cues IEEE-754 yields
     # 812.5000000000001, which rounds up, unlike an exact .5 tie.
     raw = 650 * (correct / 6) + 250 * fraction + 100 * timing
-    rounded = int(raw) + int(raw % 1 > 0.5)
-    # Elapsed time is exported to 0.01 s. The engine rounds exact half ties down.
+    rounded = round(raw)
+    # Elapsed time is exported to 0.01 s. The engine rounds exact half ties to even.
     require(
         report["cue"] == fraction
         and abs(report["timing"] - timing) < 0.00056

@@ -64,7 +64,7 @@ def example(correct=6, flash_ok=True, slipped=False):
         event(t + 8.5, "settle", item=j, where="B" if j == 3 else rules[colors[j]])
         if j == 3:
             voice(35.8, "robot_resume")
-    score = 125 * correct + (250 if flash_ok else 187)
+    score = 125 * correct + (250 if flash_ok else 188)
     passed = correct >= 5
     event(60, "end", score=score, passed=passed, reason="done")
     log.sort(key=lambda r: r["ms"])
@@ -158,7 +158,7 @@ class TestAuditL4(unittest.TestCase):
         a = audit(example(flash_ok=False))
         self.assertTrue(a["valid"] and a["pass"], a)
         self.assertFalse(a["closed_loop"])
-        self.assertEqual(a["score"], 937)
+        self.assertEqual(a["score"], 938)
 
     def test_slip(self):
         a = audit(example(slipped=True))
@@ -260,7 +260,7 @@ class TestAuditL4(unittest.TestCase):
     def test_half_rounding(self):
         d = example(flash_ok=False)
         payload = d["events"][-1]["data"]
-        d["score"] = payload["report"]["score"] = payload["events"][-1]["score"] = 938
+        d["score"] = payload["report"]["score"] = payload["events"][-1]["score"] = 937
         self.assertFalse(audit(d)["valid"])
 
 
