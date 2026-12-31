@@ -6,6 +6,7 @@ import base64
 import functools
 import http.server
 import io
+import itertools
 import json
 import re
 import tempfile
@@ -166,13 +167,17 @@ class Intercom:
         raise RuntimeError("Unresolved speech while holding. Keep gripper closed.")
 
 
-def color(crop):
+def masks(crop):
     r, g, b = crop.transpose(2, 0, 1)
-    counts = {
-        "red": ((r > 125) & (r > g + 50) & (r > b + 50)).sum(),
-        "green": ((g > 100) & (g > r + 50) & (g > b + 30)).sum(),
-        "blue": ((b > 125) & (b > g + 45) & (b > r + 45)).sum(),
+    return {
+        "red": ((r > 125) & (r > g + 50) & (r > b + 50)),
+        "green": ((g > 100) & (g > r + 50) & (g > b + 30)),
+        "blue": ((b > 125) & (b > g + 45) & (b > r + 45)),
     }
+
+
+def color(crop):
+    counts = {name: mask.sum() for name, mask in masks(crop).items()}
     winner = max(counts, key=counts.get)
     return winner if counts[winner] > 20 else None
 
@@ -214,19 +219,37 @@ class FlashPair:
     def __init__(self):
         self.side = None
         self.handled = False
+        self.last_pair = None
 
     def observe(self, belt):
         if self.side:
             return
-        white = (belt.min(axis=2) > 170).sum(axis=0)
-        hot = np.flatnonzero(white >= 4)
-        for group in np.split(hot, np.where(np.diff(hot) > 2)[0] + 1):
-            if not 5 <= len(group) <= 14:
-                continue
-            x = int(np.median(group))
-            for delta, side in ((23, "rear"), (-23, "front")):
+
+        def groups(mask):
+            hot = np.flatnonzero(mask.sum(axis=0) >= 4)
+            for group in np.split(hot, np.where(np.diff(hot) > 2)[0] + 1):
+                if 5 <= len(group) <= 14:
+                    yield int(np.median(group))
+
+        # Track two same-color blobs before accepting a flash. Otherwise the
+        # white hand near a single part can look like another bright part.
+        for name, mask in masks(belt).items():
+            centers = list(groups(mask))
+            for x, y in itertools.pairwise(centers):
+                if 20 <= y - x <= 26:
+                    self.last_pair = (x, y, name)
+                    return
+        if self.last_pair is None:
+            return
+        rear, front, tag = self.last_pair
+        for x in groups(belt.min(axis=2) > 170):
+            for old, delta, side in ((rear, 23, "rear"), (front, -23, "front")):
                 y = x + delta
-                if 5 <= y < belt.shape[1] - 5 and color(belt[:, y - 5 : y + 6]):
+                if (
+                    -2 <= x - old <= 19
+                    and 5 <= y < belt.shape[1] - 5
+                    and color(belt[:, y - 5 : y + 6]) == tag
+                ):
                     self.side = side
                     return
 
@@ -295,16 +318,42 @@ async def drive(page, voice, log, opts):
         await client.detach()
 
 
+async def drag(mouse, duration):
+    await mouse.down()
+    try:
+        await asyncio.sleep(duration)
+    finally:
+        await mouse.up()
+
+
+async def transfer(mouse, voice, before, normal):
+    """Recheck the destination before committing each drag and before descent."""
+    dest = await voice.destination(before, normal)
+    drags = 0
+    # Bound repeated changes while the pointer is moving with the button up.
+    for _ in range(4):
+        await mouse.move(BINS[dest], 531)
+        current = await voice.destination(before, normal)
+        if current != dest:
+            dest = current
+            continue
+        await drag(mouse, 1.16 if not drags else 1.25)
+        drags += 1
+        current = await voice.destination(before, normal)
+        if current == dest:
+            return dest
+        if drags == 2:
+            raise RuntimeError("target changed during redirect")
+        dest = current
+    raise RuntimeError("unstable target before drag")
+
+
 async def control(page, voice, log, opts, shot, t0):
     key = page.keyboard.press
 
     async def goto(x, y, duration):
         await page.mouse.move(x, y)
-        await page.mouse.down()
-        try:
-            await asyncio.sleep(duration)
-        finally:
-            await page.mouse.up()
+        await drag(page.mouse, duration)
 
     await asyncio.sleep(3)
     while time.monotonic() - t0 < 30:
@@ -370,15 +419,7 @@ async def control(page, voice, log, opts, shot, t0):
         log("holding", c, normal, before, voice.started)
         # Allow onset to arrive before starting the transfer.
         await asyncio.sleep(0.35)
-        dest = await voice.destination(before, normal)
-        await goto(BINS[dest], 531, 1.16)
-        # Recheck for late onset before lowering or opening.
-        actual = await voice.destination(before, normal)
-        if actual != dest:
-            dest = actual
-            await goto(BINS[dest], 531, 1.25)
-            if await voice.destination(before, normal) != dest:
-                raise RuntimeError("target changed during redirect")
+        dest = await transfer(page.mouse, voice, before, normal)
         if opts.level < 4:
             await key("s", delay=440)
             await asyncio.sleep(0.2)

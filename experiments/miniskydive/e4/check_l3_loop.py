@@ -138,3 +138,210 @@ def test_frame_timeout_drains_pending_ack_before_detach(monkeypatch):
     asyncio.run(l3_loop.drive(page, None, lambda *args: None, None))
     assert events[-1] == "detach"
     assert "Page.stopScreencast" in events and "Page.screencastFrameAck" in events
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_recheck_after_redirect_before_descent(monkeypatch, changed):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import l3_loop
+
+    bus = Intercom(None, print)
+    moves = []
+    keys = []
+
+    async def move(x, y):
+        moves.append((x, y))
+
+    async def mouse_up():
+        if len(moves) == 2:
+            bus.started = 1
+            bus.heard.append((1, "middle bin"))
+        elif len(moves) == 3 and changed:
+            bus.started = 2
+            bus.heard.append((2, "right bin"))
+
+    async def key(name, delay=None):
+        if len(moves) >= 3:
+            keys.append(name)
+            if name == "Space":
+                raise RuntimeError("released")
+
+    page = SimpleNamespace(
+        mouse=SimpleNamespace(move=move, down=AsyncMock(), up=mouse_up),
+        keyboard=SimpleNamespace(press=key),
+    )
+    monkeypatch.setattr(l3_loop, "chart", lambda *args: {"red": "A"})
+    monkeypatch.setattr(l3_loop, "color", lambda a: "red")
+    monkeypatch.setattr(l3_loop, "aligned", lambda a: True)
+    monkeypatch.setattr(l3_loop, "holding", lambda a: True)
+    monkeypatch.setattr(l3_loop.asyncio, "sleep", AsyncMock())
+    opts = SimpleNamespace(level=3, yaw=900)
+    with pytest.raises(RuntimeError, match="target changed" if changed else "released"):
+        asyncio.run(
+            l3_loop.control(
+                page, bus, print, opts, AsyncMock(), l3_loop.time.monotonic()
+            )
+        )
+    assert moves[1:] == [(1005, 531), (1062, 531)]
+    assert keys == ([] if changed else ["s", "Space"])
+
+
+@pytest.mark.parametrize("side", ["front", "rear"])
+def test_flash_order_and_wait_for_partner(side):
+    import numpy as np
+
+    from l3_loop import FlashPair
+
+    pair = FlashPair()
+    a = np.zeros((800, 1280, 3), dtype=np.int16)
+    belt = a[454:475, 954:1036]
+    assert not pair.permit(a, 1070)
+    green = [40, 175, 80]
+    belt[5:16, 15:26] = green
+    belt[5:16, 38:49] = green
+    pair.observe(belt)
+    assert pair.side is None
+    x = 38 if side == "front" else 15
+    belt[5:16, x : x + 11] = 235
+    pair.observe(belt)
+    assert pair.side == side
+    # The leading part first reaches the reticle. The other is still upstream.
+    a[460:470, 1042:1052] = green
+    assert pair.permit(a, 1070) == (side == "front")
+    if side == "rear":
+        a[460:470, 1087:1097] = green
+        assert pair.permit(a, 1070)
+
+
+def test_flash_announcement_is_not_a_bin_change():
+    from l3_loop import FlashPair
+
+    bus = Intercom(None, print)
+    bus.flash = FlashPair()
+    bus.started = 1
+    bus.heard = [(1, "watch the flash pick the one first")]
+    assert asyncio.run(bus.destination(0, "B")) == "B"
+    bus.started = 2
+    bus.heard.append((2, "place this one in the right bin"))
+    assert asyncio.run(bus.destination(1, "B")) == "C"
+
+
+def test_flash_after_missed_pickup_still_waits_for_rear(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import numpy as np
+
+    import l3_loop
+
+    bus = Intercom(None, print)
+    bus.flash = l3_loop.FlashPair()
+    blank = np.zeros((800, 1280, 3), dtype=np.int16)
+    rear = blank.copy()
+    rear[460:469, 1038:1048] = [30, 170, 60]
+    frames = iter([blank, blank, blank, blank, rear])
+    closes = []
+
+    async def shot():
+        a = next(frames, None)
+        if a is None:
+            raise TimeoutError
+        return a
+
+    async def key(name, delay=None):
+        if name == "q":
+            # A flash announced before any successful deposit.
+            bus.started = 1
+            bus.heard.append((1, "watch the flash pick the one first"))
+            bus.flash.side = "rear"
+        if name == "Space":
+            closes.append(1)
+            raise RuntimeError("closed")
+
+    page = SimpleNamespace(mouse=AsyncMock(), keyboard=SimpleNamespace(press=key))
+    monkeypatch.setattr(l3_loop, "chart", lambda *args: {"green": "B"})
+    monkeypatch.setattr(l3_loop, "aligned", lambda a: True)
+    monkeypatch.setattr(l3_loop.asyncio, "sleep", AsyncMock())
+    blank[459:470, 963:974] = [30, 170, 60]
+    events = []
+    with pytest.raises(RuntimeError, match="closed"):
+        asyncio.run(
+            l3_loop.control(
+                page,
+                bus,
+                lambda *args: events.append(args[0]),
+                SimpleNamespace(level=4, yaw=900),
+                shot,
+                l3_loop.time.monotonic(),
+            )
+        )
+    assert events == ["rules", "wait-pair", "wait-pair", "close"]
+    assert len(closes) == 1
+
+
+@pytest.mark.parametrize(
+    ("switches", "expected", "final"),
+    [
+        ({}, "A", "A"),
+        ({"moveA": "middle"}, "B", "B"),
+        ({"downA": "middle"}, "AB", "B"),
+        ({"upA": "middle", "moveB": "right"}, "AC", "C"),
+        ({"upA": "middle", "downB": "right"}, "AB", None),
+    ],
+)
+def test_move_recheck_and_button_cleanup(monkeypatch, switches, expected, final):
+    from unittest.mock import AsyncMock
+
+    import l3_loop
+
+    voice = Intercom(None, print)
+    presses, releases = [], []
+
+    class Mouse:
+        def emit(self, op):
+            if direction := switches.get(op + self.bin):
+                voice.started += 1
+                voice.heard.append((voice.started, direction + " bin"))
+
+        async def move(self, x, y):
+            assert y == 531
+            self.bin = {v: k for k, v in l3_loop.BINS.items()}[x]
+            self.emit("move")
+
+        async def down(self):
+            presses.append(self.bin)
+            self.emit("down")
+
+        async def up(self):
+            releases.append(self.bin)
+            self.emit("up")
+
+    monkeypatch.setattr(l3_loop.asyncio, "sleep", AsyncMock())
+    task = l3_loop.transfer(Mouse(), voice, 0, "A")
+    if final:
+        assert asyncio.run(task) == final
+    else:
+        with pytest.raises(RuntimeError, match="target changed"):
+            asyncio.run(task)
+    assert presses == releases == list(expected)
+
+
+def test_white_claw_next_to_one_or_two_colored_parts_is_not_a_flash():
+    import numpy as np
+
+    from l3_loop import FlashPair
+
+    pair = FlashPair()
+    belt = np.zeros((21, 82, 3), dtype=np.int16)
+    belt[5:16, 65:76] = 230
+    belt[5:16, 42:53] = [40, 175, 80]
+    pair.observe(belt)
+    assert pair.side is None
+    belt[5:16, 19:30] = [40, 175, 80]
+    pair.observe(belt)
+    assert pair.side is None
+    belt[5:16, 19:30] = 230
+    pair.observe(belt)
+    assert pair.side == "rear"
