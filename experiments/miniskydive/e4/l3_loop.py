@@ -266,12 +266,12 @@ async def control(page, voice, log, opts, shot, t0):
             edge = color(a[229:252, 1040:1120])
             if not edge or edge != color(a[292:324, 1040:1120]):
                 continue
-            await asyncio.sleep(0.12)
+            await asyncio.sleep(0.04)
         if not voice.ready_for_grasp(before):
             continue
         log("close", before)
         await key("Space")
-        await asyncio.sleep(0.31)
+        await asyncio.sleep(0.13)
         await key("w", delay=770)
         a = await shot()
         if not holding(a):
@@ -285,9 +285,9 @@ async def control(page, voice, log, opts, shot, t0):
         normal = rules[c]
         log("holding", c, normal, before, voice.started)
         # Allow onset to arrive before starting the transfer.
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(0.35)
         dest = await voice.destination(before, normal)
-        await goto(BINS[dest], 531, 1.38)
+        await goto(BINS[dest], 531, 1.16)
         # Recheck for late onset before lowering or opening.
         actual = await voice.destination(before, normal)
         if actual != dest:
@@ -300,13 +300,13 @@ async def control(page, voice, log, opts, shot, t0):
         log("open", c, dest, "override" if voice.started > before else "normal")
         await key("Space")
         placed += 1
-        await asyncio.sleep(0.26)
-        await key("w", delay=725)
-        station = min(1150, station + (70 if voice.started > before else 25))
-        await goto(station, 464, 1.28)
-        await key("s", delay=1720)
         if placed == 5:
             break
+        await asyncio.sleep(0.26)
+        await key("w", delay=725)
+        station = min(1163, station + (70 if voice.started > before else 25))
+        await goto(station, 464, 1.14)
+        await key("s", delay=1720)
     log("done", placed)
 
 
