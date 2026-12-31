@@ -118,6 +118,15 @@ class Intercom:
         if time.monotonic() - self.last > 1:
             raise RuntimeError("capture stalled")
 
+    def ready_for_grasp(self, seen):
+        """A turn boundary requires a new screen after any overlapping utterance."""
+        self.check_capture()
+        return (
+            not self.recording
+            and self.started == seen
+            and (not seen or any(i == seen for i, _ in self.heard))
+        )
+
     async def open_empty(self, before, key):
         self.check_capture()
         if self.started != before or self.recording:
@@ -132,7 +141,9 @@ class Intercom:
                 if self.started == before:
                     return normal
                 # Sequence IDs follow speech onset, not ASR completion order.
-                latest = next((text for i, text in self.heard if i == self.started), None)
+                latest = next(
+                    (text for i, text in self.heard if i == self.started), None
+                )
                 if latest and target(latest):
                     return target(latest)
             await asyncio.sleep(0.04)
@@ -226,6 +237,10 @@ async def drive(page, voice, log, opts):
     placed = 0
     station = 1018
     while time.monotonic() - t0 < 96 and placed < 5:
+        before = voice.started
+        if not voice.ready_for_grasp(before):
+            await asyncio.sleep(0.04)
+            continue
         a = await shot()
         if not aligned(a):
             # Anticipate input lag when the leading edge enters the wrist reticle.
@@ -233,7 +248,8 @@ async def drive(page, voice, log, opts):
             if not edge or edge != color(a[292:324, 1040:1120]):
                 continue
             await asyncio.sleep(0.12)
-        before = voice.started
+        if not voice.ready_for_grasp(before):
+            continue
         log("close", before)
         await key("Space")
         await asyncio.sleep(0.31)
