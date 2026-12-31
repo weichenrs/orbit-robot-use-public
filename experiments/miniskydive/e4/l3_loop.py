@@ -1,4 +1,4 @@
-"""English L3 development controller. Only pixels and live audio after Start."""
+"""English L1–L3 single-round development controller. Only pixels and live audio after Start."""
 
 import argparse
 import asyncio
@@ -161,12 +161,16 @@ def color(crop):
     return winner if counts[winner] > 20 else None
 
 
-def chart(a):
+def chart(a, level=3):
     d = {
         color(a[y - 5 : y + 6, x - 6 : x + 7]): letter
         for x, y, letter in [(283, 654, "A"), (451, 658, "B"), (621, 661, "C")]
     }
-    if len(d) == 3 and None not in d:
+    if level == 1:
+        if set(d) == {"red", "blue", None}:
+            del d[None]
+            return d
+    elif set(d) == {"red", "blue", "green"}:
         return d
 
 
@@ -240,7 +244,7 @@ async def control(page, voice, log, opts, shot, t0):
 
     await asyncio.sleep(3)
     while time.monotonic() - t0 < 30:
-        rules = chart(await shot())
+        rules = chart(await shot(), opts.level)
         if rules:
             break
     else:
@@ -253,9 +257,10 @@ async def control(page, voice, log, opts, shot, t0):
     await key("q", delay=opts.yaw)
     await goto(1018, 464, 0.39)
     await key("s", delay=1620)
+    count = opts.level + 2
     placed = 0
     station = 1018
-    while time.monotonic() - t0 < 96 and placed < 5:
+    while time.monotonic() - t0 < 96 and placed < count:
         before = voice.started
         if not voice.ready_for_grasp(before):
             await asyncio.sleep(0.04)
@@ -300,11 +305,13 @@ async def control(page, voice, log, opts, shot, t0):
         log("open", c, dest, "override" if voice.started > before else "normal")
         await key("Space")
         placed += 1
-        if placed == 5:
+        if placed == count:
             break
         await asyncio.sleep(0.26)
         await key("w", delay=725)
-        station = min(1163, station + (70 if voice.started > before else 25))
+        # L1 and L2 have wider spacing and a slower belt.
+        step = {1: 6, 2: 14, 3: 25}[opts.level]
+        station = min(1163, station + (70 if voice.started > before else step))
         await goto(station, 464, 1.14)
         await key("s", delay=1720)
     log("done", placed)
@@ -331,7 +338,7 @@ async def match(opts, model, base):
             "#choose",
             "#role [data-value=agent]",
             "#mode [data-value=single]",
-            '#level [data-value="3"]',
+            f'#level [data-value="{opts.level}"]',
             "#save",
         ]:
             await page.click(selector)
@@ -362,6 +369,7 @@ if __name__ == "__main__":
     parser.add_argument("model", type=Path)
     parser.add_argument("arena", type=Path)
     parser.add_argument("result", type=Path)
+    parser.add_argument("--level", type=int, choices=[1, 2, 3], default=3)
     parser.add_argument("--frames", type=Path)
     parser.add_argument("--yaw", type=int, default=900)
     opts = parser.parse_args()
