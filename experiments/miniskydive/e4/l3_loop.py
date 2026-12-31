@@ -184,6 +184,16 @@ def aligned(a):
     return ((g > 155) & (g > r + 70) & (g > b + 35) & (b > 102) & (b < 202)).sum() > 340
 
 
+def retry_station(a, station, level):
+    """Allow a single downstream interception on the slower belts."""
+    if level not in (1, 2) or station + 65 > 1163:
+        return None
+    # Ignore the jaws and the blue robot body outside the belt.
+    if color(a[455:475, station + 10 : station + 36]):
+        return station + 65
+    return None
+
+
 async def drive(page, voice, log, opts):
     t0 = time.monotonic()
     q = asyncio.Queue(maxsize=1)
@@ -258,6 +268,7 @@ async def control(page, voice, log, opts, shot, t0):
     await goto(1018, 464, 0.39)
     await key("s", delay=1620)
     count = opts.level + 2
+    retried = False
     placed = 0
     station = 1018
     while time.monotonic() - t0 < 96 and placed < count:
@@ -284,6 +295,12 @@ async def control(page, voice, log, opts, shot, t0):
         if not holding(a):
             log("empty")
             await voice.open_empty(before, key)
+            intercept = None if retried else retry_station(a, station, opts.level)
+            if intercept is not None:
+                retried = True
+                station = intercept
+                log("retry downstream", station)
+                await goto(station, 464, 0.78)
             await key("s", delay=1670)
             continue
         c = color(a[150:290, 1010:1150])

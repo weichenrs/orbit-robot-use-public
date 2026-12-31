@@ -137,3 +137,26 @@ python -m pytest -q check_audit_l3.py check_l3_loop.py check_interrupt.py check_
 | [3](evidence/l3-agent-retest-2.json) | 996 | 5/5 | A、B、A、C、B | 83.01 | 7831 | true | `bb355bfbaa201226bf2f93a94c8c6aeb1ec5171a1afad10adc1309706e66a4ca` |
 
 三次原版均通过，平均 996/1000，共 15/15 件。持物、改派、恢复三项各通过 3 次。
+
+<a id="basic"></a>
+### L1 和 L2 独立单局
+
+沿用相同的原版竞技场、Agent 角色、英文固定种子、私有音频和屏幕控制。L1 读取两种颜色及空白箱牌，L2 读取三种颜色。两关规则持续可见，均没有语音改派。按带速和到件间隔减小下一次接料的位移。以下命令在本目录运行，每次启动全新的浏览器。
+
+```sh
+python l3_loop.py "$model" MiniSkydive/skydive-arena first.json --level 1
+python audit_basic.py first.json
+python l3_loop.py "$model" MiniSkydive/skydive-arena second.json --level 2
+python audit_basic.py second.json
+python -m pytest -q check_basic.py
+```
+
+`audit_basic.py` 独立核对 L1、L2 单局的颜色表、事件副本、正确件的抓取到落定、时间分、总分和通过标记。退出码 0 表示过关，1 表示未过关，2 表示无法验收。L3 仍用 `audit_l3.py`。不同模式的题目可能不同，这些独立单局不能合并成连续模式成绩。
+
+[首版 9da4877](https://github.com/weichenrs/orbit-robot-use-public/blob/9da48772f8ab3f8837ff45cf28d01c5a6ab6637c/experiments/miniskydive/e4/l3_loop.py) 的 [L1 首局](evidence/l1-agent.json) 得到 643 分，2/3。两件红色均进 C，第三件蓝色方块在仿真第 42.67 秒抓到，43.59 秒在闭爪时脱离，未抬起。下一版只在 L1、L2 启用一次下游补抓。两帧均未见持物、音频检查通过后开爪，若俯视图下游有色块且仍在可及范围，将接料点向下游移动 65 像素，重新等待对齐。不能通过色块断定物品身份。
+
+同一首版的 [L2 首局](evidence/l2-agent.json) 为 1000 分，4/4，绿 A、红 C、红 C、蓝 B。仿真 60.89 秒结算。四件都有先开爪后释放和落定事件，未使用补抓。原始导出 SHA-256 分别为 L1 `c4b5745ef903264884327f58b61e8190833a31200756bb91d2a195a7743e7775` 和 L2 `5785b509267c02fd37c13b879a4e763c1534f06908d541fb82ede2d7fff564cb`。
+
+[加入补抓后的 L1 复跑](evidence/l1r-agent.json) 得到 1000 分，3/3，红 C、红 C、蓝 A，仿真 49.33 秒结算。该局三次首抓均成功，**未触发补抓**。用首局滑脱后第二帧离线回放，检测到下游蓝件，建议接料位置从 1030 调至 1095。合成帧测试另查每局只改一次位置、无物体、空间不足及 L3 时保持原位置。尚无实局补抓成功的证据。复跑原始导出 SHA-256 为 `0426ae835b761500fcfe9523b455718d2e5eb3423c3263706c158df655fb2bde`。
+
+后续连续评测还需处理自动切关、每关重新读图、L4 同色双件闪光优先及 L5 第四色和第二次改派。当前控制器只开放 L1 至 L3 独立单局，默认 L3。

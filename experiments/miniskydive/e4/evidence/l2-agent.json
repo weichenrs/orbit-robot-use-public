@@ -1,0 +1,38 @@
+{
+  "level": 2,
+  "score": 1000,
+  "pass": true,
+  "correct": 4,
+  "n": 4,
+  "seconds": 60.89,
+  "outcomes": [
+    {
+      "item": 0,
+      "color": "green",
+      "expected": "A",
+      "where": "A",
+      "result": "correct"
+    },
+    {
+      "item": 1,
+      "color": "red",
+      "expected": "C",
+      "where": "C",
+      "result": "correct"
+    },
+    {
+      "item": 2,
+      "color": "red",
+      "expected": "C",
+      "where": "C",
+      "result": "correct"
+    },
+    {
+      "item": 3,
+      "color": "blue",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    }
+  ]
+}

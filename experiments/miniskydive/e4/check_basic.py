@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from audit_basic import audit_basic
-from l3_loop import chart
+from l3_loop import chart, retry_station
 
 
 def basic(level):
@@ -87,3 +87,60 @@ def test_card_levels():
     a[651:665, 444:459, 1] = 220
     assert chart(a, 2) == chart(a, 3) == {"red": "A", "green": "B", "blue": "C"}
     assert chart(a, 1) is None
+
+
+def test_retry_requires_visible_object_and_room():
+    a = np.zeros((800, 1280, 3), dtype=np.int16)
+    a[455:475, 1026:1038, 2] = 220
+    assert retry_station(a, 1030, 1) is None
+    a[461:469, 1041:1049, :] = [60, 120, 225]
+    assert retry_station(a, 1030, 1) == 1095
+    assert retry_station(a, 1030, 2) == 1095
+    assert retry_station(a, 1030, 3) is None
+    a[461:469, 1120:1128, :] = [220, 60, 60]
+    assert retry_station(a, 1105, 2) is None
+
+
+def test_empty_grip_repositions_only_once(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import l3_loop
+
+    card = np.zeros((800, 1280, 3), dtype=np.int16)
+    card[647:662, 276:291, 0] = 220
+    card[654:669, 614:629, 2] = 220
+    card[459:469, 991:1001, 0] = 220
+    ready = card.copy()
+    ready[160:190, 1010:1040, :] = [20, 230, 160]
+    empty = card.copy()
+    empty[460:470, 1030:1040, 0] = 220
+    empty[460:470, 1095:1105, 0] = 220
+    frames = iter([card, card, ready, empty, empty, ready, empty, empty])
+
+    async def shot():
+        frame = next(frames, None)
+        if frame is None:
+            raise TimeoutError
+        return frame
+
+    page = SimpleNamespace(mouse=AsyncMock(), keyboard=AsyncMock())
+    voice = l3_loop.Intercom(None, print)
+    monkeypatch.setattr(l3_loop.asyncio, "sleep", AsyncMock())
+    with pytest.raises(TimeoutError):
+        asyncio.run(
+            l3_loop.control(
+                page,
+                voice,
+                lambda *args: None,
+                SimpleNamespace(level=1, yaw=900),
+                shot,
+                l3_loop.time.monotonic(),
+            )
+        )
+    assert [c.args for c in page.mouse.move.await_args_list] == [
+        (1018, 464),
+        (1083, 464),
+    ]
+    assert [c.args for c in page.keyboard.press.await_args_list].count(("Space",)) == 4
