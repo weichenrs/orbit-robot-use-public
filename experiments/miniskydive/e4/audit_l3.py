@@ -30,6 +30,7 @@ def audit(data: dict) -> dict:
     out = {
         "valid": False,
         "closed_loop": False,
+        "clean_five": False,
         "pass": False,
         "score": None,
         "errors": [],
@@ -200,6 +201,24 @@ def _audit(d, out):
         official_three=all(flags.values()),
     )
     out["pass"] = d["pass"]
+    # A cylinder may slip out of a closed gripper yet land in the right bin.
+    # Inspect the command and contact stream separately from the official score.
+    motion = []
+    closed = None
+    slips = []
+    for e in ev.values():
+        kind = e["type"]
+        if kind == "grip":
+            closed = e["closed"]
+            motion.append(("grip", closed))
+        elif kind in ("grasp", "lift", "release", "settle"):
+            motion.append((kind, e["item"]))
+            if kind == "release" and closed is True:
+                slips.append({"item": e["item"], "simulation_s": e["t"]})
+    out["releases_while_closed"] = slips
+    out["outcomes"] = [
+        {k: it[k] for k in ("item", "color", "where", "result")} for it in items
+    ]
     errors = out["errors"]
     errors.extend(f"official {k} failed" for k, v in flags.items() if not v)
     lift = one(find("lift", order=2), "second lift")
@@ -346,6 +365,27 @@ def _audit(d, out):
             out["browser_ms"][k] = rows[i]["ms"]
             out["simulation_s"][k] = ev[i]["t"]
     out["closed_loop"] = not errors
+    if out["closed_loop"] and correct == 5 and out["resume_before_next_grasp"]:
+        ideal = []
+        for i in ids:
+            ideal.extend(
+                [
+                    ("grip", True),
+                    ("grasp", i),
+                    ("lift", i),
+                    ("grip", False),
+                    ("release", i),
+                    ("settle", i),
+                ]
+            )
+        if len(ids) == 5 and motion == ideal:
+            for i in ids:
+                expected = dest if i == src else rules[items[i]["color"]]
+                try:
+                    landing(i, one(find("lift", item=i), "lift"), expected)
+                except ValueError:
+                    return
+            out["clean_five"] = True
 
 
 if __name__ == "__main__":

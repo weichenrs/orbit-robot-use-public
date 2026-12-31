@@ -1,0 +1,57 @@
+{
+  "valid": true,
+  "closed_loop": false,
+  "clean_five": false,
+  "pass": false,
+  "score": 466,
+  "errors": [
+    "official resume failed",
+    "ValueError: no different item lifted after release"
+  ],
+  "role": "agent",
+  "correct": 2,
+  "checks": {
+    "reroute": true,
+    "hold": true,
+    "resume": false
+  },
+  "official_three": false,
+  "releases_while_closed": [
+    {
+      "item": 1,
+      "simulation_s": 38.85
+    }
+  ],
+  "outcomes": [
+    {
+      "item": 0,
+      "color": "red",
+      "where": "A",
+      "result": "correct"
+    },
+    {
+      "item": 1,
+      "color": "red",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 2,
+      "color": "red",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 3,
+      "color": "green",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 4,
+      "color": "blue",
+      "where": "missed",
+      "result": "missed"
+    }
+  ]
+}

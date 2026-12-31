@@ -33,12 +33,14 @@ def example(all_correct=False):
     for i, start in enumerate((8, 19, 30, 41, 52)):
         event(start, "spawn", items=[i])
         if i in (0, 1, 2) or all_correct:
+            event(start + 2.9, "grip", closed=True)
             event(start + 3, "grasp", item=i)
             event(start + 4, "lift", order=i + 1, item=i)
             if i == 1:
                 event(23, "reroute", item=i, bin="C", hold=23, say=24.95)
                 voice(23, "robot_hold", item=i)
                 voice(24.95, "robot_c", item=i, bin="C")
+            event(start + 7.8, "grip", closed=False)
             event(start + 8, "release", item=i)
             event(start + 8.75, "settle", item=i, where=where[i])
             if i == 1:
@@ -122,6 +124,33 @@ class TestAudit(unittest.TestCase):
     def test_pass_and_loop(self):
         a = audit(example(True))
         self.assertTrue(a["closed_loop"] and a["pass"], a)
+        self.assertTrue(a["clean_five"])
+        self.assertFalse(audit(self.d)["clean_five"])
+
+    def test_slip_into_correct_bin_is_not_clean(self):
+        d = example(True)
+        for events in (
+            d["events"][-1]["data"]["events"],
+            [r["data"] for r in d["events"] if r["type"] == "robot-ev"],
+        ):
+            next(e for e in events if e.get("closed") is False)["type"] = "other"
+        a = audit(d)
+        self.assertTrue(a["closed_loop"] and a["pass"])
+        self.assertFalse(a["clean_five"])
+        self.assertEqual(a["releases_while_closed"], [{"item": 0, "simulation_s": 16}])
+
+    def test_clean_five_requires_all_five_settlements(self):
+        d = example(True)
+        for events in (
+            d["events"][-1]["data"]["events"],
+            [r["data"] for r in d["events"] if r["type"] == "robot-ev"],
+        ):
+            next(e for e in events if e["type"] == "settle" and e["item"] == 4)[
+                "where"
+            ] = "C"
+        a = audit(d)
+        self.assertTrue(a["closed_loop"])
+        self.assertFalse(a["clean_five"])
 
     def test_shape_and_invalidations(self):
         for x in (
