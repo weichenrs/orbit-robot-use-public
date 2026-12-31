@@ -249,7 +249,10 @@ def _audit(d, out):
     )
     fraction = sum(flags.values()) / 4
     timing = correct / 6 * min(1, (180 - seconds) / 90)
-    raw = 650 * correct / 6 + 250 * fraction + 100 * timing
+    # Keep upstream operation order. For 5/6 with three cues IEEE-754 yields
+    # 812.5000000000001, which rounds up, unlike an exact .5 tie.
+    raw = 650 * (correct / 6) + 250 * fraction + 100 * timing
+    rounded = int(raw) + int(raw % 1 > 0.5)
     # Elapsed time is exported to 0.01 s. The engine rounds exact half ties down.
     require(
         report["cue"] == fraction
@@ -258,7 +261,7 @@ def _audit(d, out):
         and 0 <= score <= 1000
         and score == report["score"] == end["score"]
         and abs(score - raw) <= 0.507
-        and (seconds > 90 or score == int(raw + 0.499999)),
+        and (seconds > 90 or score == rounded),
         "inconsistent score, timing or cue fraction",
     )
     passed = score >= 700 and correct >= 5 and fraction >= 0.6 and flags["reroute"]

@@ -19,7 +19,7 @@ def example(correct=6, flash_ok=True, slipped=False):
     def event(t, kind, **fields):
         row = dict(t=t, type=kind, **fields)
         sim.append(row)
-        outer(round(1000 * t) + 1000, "robot-ev", **row)
+        log.append({"ms": round(1000 * t) + 1000, "type": "robot-ev", "data": row})
 
     def voice(t, clip, **fields):
         event(t, "voice", clip=clip, **fields)
@@ -248,6 +248,14 @@ class TestAuditL4(unittest.TestCase):
     def test_forged_scores(self):
         self.report["score"] = self.d["score"] = self.sim[-1]["score"] = 999
         self.fails(self.d)
+
+    def test_five_of_six_binary_rounding(self):
+        d = example(correct=5, flash_ok=False)
+        payload = d["events"][-1]["data"]
+        d["score"] = payload["report"]["score"] = payload["events"][-1]["score"] = 813
+        a = audit(d)
+        self.assertTrue(a["valid"] and a["pass"], a)
+        self.assertFalse(a["closed_loop"])
 
     def test_half_rounding(self):
         d = example(flash_ok=False)
