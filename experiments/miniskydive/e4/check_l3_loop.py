@@ -420,3 +420,29 @@ def test_flash_notice_preserves_pending_or_resolved_redirect():
         assert await bus.destination(2, "C") == "C"
 
     asyncio.run(scenario())
+
+
+def test_l5_pair_after_skipped_pickup():
+    import numpy as np
+
+    from l3_loop import FlashPair
+
+    pair = FlashPair(yellow=True)
+    pair.last_pair = (21, 44, "blue")
+    pair.side = "rear"
+    a = np.zeros((800, 1280, 3), dtype=np.int16)
+    blue = [38, 90, 218]
+    a[215:275, 1040:1100] = blue
+    # Two deposits, then one missed. A blue neighbor upstream means
+    # the current part is the leading one. Do not close on it.
+    a[458:468, 1109:1119] = blue
+    assert pair.at_pair(a, 1139, 2)
+    assert not pair.permit(a, 1139)
+    a[458:468, 1109:1119] = 0
+    a[458:468, 1157:1167] = blue
+    assert pair.at_pair(a, 1139, 2) and pair.permit(a, 1139)
+    a[215:275, 1040:1100] = [240, 170, 50]
+    assert not pair.at_pair(a, 1139, 3)
+    pair.handled = True
+    a[215:275, 1040:1100] = blue
+    assert not pair.at_pair(a, 1139, 3)

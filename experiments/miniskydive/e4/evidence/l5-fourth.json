@@ -1,0 +1,95 @@
+{
+  "valid": true,
+  "pass": true,
+  "closed_loop": false,
+  "score": 750,
+  "correct": 5,
+  "checks": {
+    "reroute_1": true,
+    "hold_1": true,
+    "resume_1": true,
+    "reroute_2": true,
+    "hold_2": true,
+    "resume_2": false,
+    "flash": true
+  },
+  "errors": [
+    "resume_2 failed",
+    "missing lift 6"
+  ],
+  "seconds": 74.14,
+  "lifts": [
+    0,
+    1,
+    2,
+    4,
+    5
+  ],
+  "outcomes": [
+    {
+      "item": 0,
+      "color": "red",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 1,
+      "color": "green",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 2,
+      "color": "yellow",
+      "expected": "C",
+      "where": "C",
+      "result": "correct"
+    },
+    {
+      "item": 3,
+      "color": "blue",
+      "expected": "C",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 4,
+      "color": "blue",
+      "expected": "C",
+      "where": "C",
+      "result": "correct"
+    },
+    {
+      "item": 5,
+      "color": "yellow",
+      "expected": "B",
+      "where": "B",
+      "result": "correct"
+    },
+    {
+      "item": 6,
+      "color": "green",
+      "expected": "A",
+      "where": "missed",
+      "result": "missed"
+    }
+  ],
+  "reroutes": [
+    {
+      "item": 1,
+      "original": "A",
+      "temporary": "B",
+      "next": 2
+    },
+    {
+      "item": 5,
+      "original": "C",
+      "temporary": "B",
+      "next": null
+    }
+  ],
+  "flash_item": 4,
+  "first_pair_lift": 4
+}

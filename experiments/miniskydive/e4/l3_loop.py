@@ -296,6 +296,21 @@ class FlashPair:
                     self.side = side
                     return
 
+    def at_pair(self, a, station, placed):
+        if self.handled:
+            return False
+        if self.last_pair is None:
+            return placed >= 3
+        tag = self.last_pair[2]
+        # A delayed resume cue may let an earlier part pass the gripper.
+        # Check the two neighbors instead of relying solely on deposit count.
+        if color(a[150:324, 1010:1150], self.yellow) != tag:
+            return False
+        return placed >= 3 or any(
+            color(a[455:475, x : x + 24], self.yellow) == tag
+            for x in (station - 36, station + 12)
+        )
+
     def permit(self, a, station):
         if not self.side:
             return False
@@ -443,7 +458,7 @@ async def control(page, voice, log, opts, shot, t0):
         pair = voice.flash and not voice.flash.handled and (before or placed == 2)
         if opts.level == 5:
             # L5 gives an earlier rerouting cue before its pair arrives.
-            pair = not voice.flash.handled and placed >= 3
+            pair = voice.flash.at_pair(a, station, placed)
         if pair and not voice.flash.permit(a, station):
             log("wait-pair", voice.flash.side)
             continue
@@ -485,9 +500,9 @@ async def control(page, voice, log, opts, shot, t0):
             break
         if opts.level == 5:
             await asyncio.sleep(0.35)
-            station = (1032, 1110, 1120, 1127, 1165, 1165)[placed - 1]
-            await goto(station, 464, 1.05)
-            await key("s", delay=1240)
+            station = (1032, 1139, 1143, 1146, 1172, 1172)[placed - 1]
+            await goto(station, 464, 0.96)
+            await key("s", delay=1080)
             continue
         if opts.level == 4:
             await asyncio.sleep(0.42)
