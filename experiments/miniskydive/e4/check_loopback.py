@@ -201,7 +201,17 @@ async def listen(page, env, root, model, play, seconds, guard):
             flush=True,
         )
         assert received == list(range(1, len(times) + 1))
-        assert first and pause and pause > first and len(stub.calls) > 1
+        if first is None:
+            raise RuntimeError(
+                "No above-threshold audio in the capture window. Check grasp opportunity and routing."
+            )
+        if pause is None:
+            raise RuntimeError("Audio received but no soft pause observed.")
+        if len(stub.calls) < 2:
+            raise RuntimeError(
+                "Soft pause observed without a new model turn. Check VAD end and ASR final."
+            )
+        assert pause > first
         assert "click 200 200" not in actions and actions[0] == "click 100 100"
         assert "click 100 100\n# interrupted by user" in [
             m["content"] for m in stub.calls[1]
