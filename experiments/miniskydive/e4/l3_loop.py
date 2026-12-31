@@ -1,0 +1,331 @@
+"""English L3 development controller. Only pixels and live audio after Start."""
+
+import argparse
+import asyncio
+import base64
+import functools
+import http.server
+import io
+import json
+import re
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from skydive_agent.api.skydive_session import resample_pcm16
+from skydive_agent.audio.vad import EnergyVAD
+from skydive_agent.config import VADConfig
+from vosk import KaldiRecognizer, Model, SetLogLevel
+
+from check_l3 import Quiet
+from check_loopback import run, stop
+
+BINS = {"A": 1005, "B": 1062, "C": 1120}
+WORDS = {"left": "A", "middle": "B", "center": "B", "right": "C"}
+
+
+def target(text):
+    bins = {WORDS[w] for w in re.findall("[a-z]+", text.lower()) if w in WORDS}
+    return next(iter(bins)) if len(bins) == 1 else None
+
+
+class Intercom:
+    def __init__(self, model, log):
+        self.log = log
+        self.model = model
+        self.frame = 0
+        self.started = 0
+        self.last = time.monotonic()
+        self.heard = []
+        self.ready = asyncio.Event()
+        self.recording = False
+
+    def decode(self, pcm):
+        rec = KaldiRecognizer(
+            self.model,
+            16000,
+            json.dumps(
+                [
+                    "[unk]",
+                    "keep the gripper closed",
+                    "left",
+                    "right",
+                    "middle",
+                    "center",
+                    "bin",
+                    "place this one in the",
+                    "then use the original rule",
+                    "hang on",
+                ]
+            ),
+        )
+        rec.AcceptWaveform(pcm)
+        return json.loads(rec.FinalResult())["text"]
+
+    async def read(self, env):
+        vad = EnergyVAD(
+            VADConfig(
+                backend="energy",
+                sample_rate=16000,
+                start_ms=60,
+                hangover_ms=400,
+                speech_dbfs=-40,
+                streaming_partial=False,
+            )
+        )
+        proc = await asyncio.create_subprocess_exec(
+            "parec",
+            "-d",
+            "e4.monitor",
+            "--raw",
+            "--format=s16le",
+            "--channels=1",
+            "--rate=24000",
+            "--latency-msec=40",
+            "--process-time-msec=20",
+            env=env,
+            stdout=asyncio.subprocess.PIPE,
+        )
+
+        async def finish(i, pcm):
+            text = await asyncio.to_thread(self.decode, pcm)
+            self.heard.append((i, text))
+            self.log("final", i, text)
+
+        try:
+            async with asyncio.TaskGroup() as tg:
+                while True:
+                    raw = await asyncio.wait_for(proc.stdout.readexactly(1920), 5)
+                    self.frame += 1
+                    self.last = time.monotonic()
+                    if self.frame == 25:
+                        self.ready.set()
+                    for ev in vad.feed(resample_pcm16(raw, 24000, 16000)):
+                        if ev.kind == "speech_start":
+                            self.started += 1
+                            self.recording = True
+                            self.log("voice-start", self.started, self.frame)
+                        if ev.kind == "speech_end":
+                            self.recording = False
+                            tg.create_task(finish(self.started, ev.pcm))
+        finally:
+            await stop(proc)
+
+    async def destination(self, before, normal):
+        end = time.monotonic() + 18
+        while time.monotonic() < end:
+            if time.monotonic() - self.last > 1:
+                raise RuntimeError("capture stalled")
+            if self.started == before:
+                return normal
+            for i, text in self.heard:
+                if i > before and target(text):
+                    return target(text)
+            await asyncio.sleep(0.04)
+        raise RuntimeError("Unresolved speech while holding. Keep gripper closed.")
+
+
+def color(crop):
+    r, g, b = crop.transpose(2, 0, 1)
+    counts = {
+        "red": ((r > 125) & (r > g + 50) & (r > b + 50)).sum(),
+        "green": ((g > 100) & (g > r + 50) & (g > b + 30)).sum(),
+        "blue": ((b > 125) & (b > g + 45) & (b > r + 45)).sum(),
+    }
+    winner = max(counts, key=counts.get)
+    return winner if counts[winner] > 20 else None
+
+
+def chart(a):
+    d = {
+        color(a[y - 5 : y + 6, x - 6 : x + 7]): letter
+        for x, y, letter in [(283, 654, "A"), (451, 658, "B"), (621, 661, "C")]
+    }
+    if len(d) == 3 and None not in d:
+        return d
+
+
+def holding(a):
+    r, g, b = a[741:768, 926:1200].T
+    return ((r > 175) & (g > 115) & (r > b + 80) & (g > b + 50)).sum() > 60
+
+
+def aligned(a):
+    r, g, b = a[150:300, 1010:1160].T
+    return ((g > 155) & (g > r + 70) & (g > b + 35) & (b > 102) & (b < 202)).sum() > 340
+
+
+async def drive(page, voice, log, opts):
+    t0 = time.monotonic()
+    q = asyncio.Queue(maxsize=1)
+    client = await page.context.new_cdp_session(page)
+
+    async def pixels(event):
+        if q.full():
+            q.get_nowait()
+        q.put_nowait((time.monotonic(), event["data"]))
+        await client.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
+
+    client.on("Page.screencastFrame", pixels)
+    await client.send(
+        "Page.startScreencast", {"format": "jpeg", "quality": 85, "everyNthFrame": 1}
+    )
+
+    async def shot():
+        started = time.monotonic()
+        while True:
+            timestamp, compressed = await asyncio.wait_for(q.get(), 10)
+            if timestamp >= started:
+                break
+        raw = base64.b64decode(compressed)
+        if opts.frames:
+            (opts.frames / f"{time.monotonic() - t0:07.3f}.jpg").write_bytes(raw)
+        a = np.array(Image.open(io.BytesIO(raw)), dtype=np.int16)
+        assert a.shape == (800, 1280, 3)
+        return a
+
+    key = page.keyboard.press
+
+    async def goto(x, y, duration):
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        try:
+            await asyncio.sleep(duration)
+        finally:
+            await page.mouse.up()
+
+    await asyncio.sleep(3)
+    while time.monotonic() - t0 < 30:
+        rules = chart(await shot())
+        if rules:
+            break
+    else:
+        raise RuntimeError("Missing rule card")
+    log("rules", rules)
+    while time.monotonic() - t0 < 40:
+        a = await shot()
+        if color(a[454:475, 960:1020]):
+            break
+    await key("q", delay=opts.yaw)
+    await goto(1030, 464, 0.32)
+    await key("s", delay=1620)
+    placed = 0
+    station = 1030
+    while time.monotonic() - t0 < 94 and placed < 5:
+        a = await shot()
+        if not aligned(a):
+            continue
+        before = voice.started
+        log("close", before)
+        await key("Space")
+        await asyncio.sleep(0.36)
+        await key("w", delay=770)
+        a = await shot()
+        if not holding(a):
+            log("empty")
+            if voice.started != before:
+                raise RuntimeError("voice without hold")
+            await key("Space")
+            await key("s", delay=1750)
+            continue
+        c = color(a[150:290, 1010:1150])
+        normal = rules[c]
+        log("holding", c, normal, before, voice.started)
+        # Allow onset to arrive before starting the transfer.
+        await asyncio.sleep(0.5)
+        dest = await voice.destination(before, normal)
+        await goto(BINS[dest], 531, 1.32)
+        # Recheck for late onset before lowering or opening.
+        actual = await voice.destination(before, normal)
+        if actual != dest:
+            dest = actual
+            await goto(BINS[dest], 531, 1.25)
+        await key("s", delay=440)
+        await asyncio.sleep(0.2)
+        if await voice.destination(before, normal) != dest:
+            raise RuntimeError("late change")
+        log("open", c, dest, "override" if voice.started > before else "normal")
+        await key("Space")
+        placed += 1
+        await asyncio.sleep(0.26)
+        await key("w", delay=725)
+        station = min(1150, station + (76 if voice.started > before else 10))
+        await goto(station, 464, 1.65)
+        await key("s", delay=1800)
+        if placed == 5:
+            break
+    log("done", placed)
+    await client.send("Page.stopScreencast")
+
+
+async def play_match(page, env, root, model, play, seconds, guard):
+    return await play(env, model)
+
+
+async def match(opts, model, base):
+    start = time.monotonic()
+
+    def log(*args):
+        print(round(time.monotonic() - start, 3), *args, flush=True)
+
+    async def prepare(page):
+        await page.route(
+            "**/*",
+            lambda r: r.continue_() if r.request.url.startswith(base) else r.abort(),
+        )
+        await page.goto(base + "?lang=en")
+        for selector in [
+            '[href="#robot"]',
+            "#choose",
+            "#mode [data-value=single]",
+            '#level [data-value="3"]',
+            "#save",
+        ]:
+            await page.click(selector)
+
+        async def play(env, model):
+            voice = Intercom(model, log)
+            async with asyncio.TaskGroup() as tg:
+                audio = tg.create_task(voice.read(env))
+                await asyncio.wait_for(voice.ready.wait(), 10)
+                await page.click("#start")
+                log("start")
+                try:
+                    await drive(page, voice, log, opts)
+                except (RuntimeError, KeyError, TimeoutError) as error:
+                    log("controller-stop", repr(error))
+                await page.wait_for_selector("#download", timeout=205000)
+                async with page.expect_download() as ev:
+                    await page.click("#download")
+                await (await ev.value).save_as(opts.result)
+                audio.cancel()
+                log("export", voice.frame)
+
+        return play
+
+    with tempfile.TemporaryDirectory() as tmp:
+        await run(Path(tmp), model, prepare, 260, False, listener=play_match)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("model", type=Path)
+    parser.add_argument("arena", type=Path)
+    parser.add_argument("result", type=Path)
+    parser.add_argument("--frames", type=Path)
+    parser.add_argument("--yaw", type=int, default=900)
+    opts = parser.parse_args()
+    if opts.frames:
+        opts.frames.mkdir(parents=True, exist_ok=True)
+    SetLogLevel(-1)
+    model = Model(str(opts.model))
+    handler = functools.partial(Quiet, directory=str(opts.arena.resolve()))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            asyncio.run(match(opts, model, f"http://127.0.0.1:{server.server_port}/"))
+        finally:
+            server.shutdown()

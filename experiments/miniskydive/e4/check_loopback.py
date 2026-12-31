@@ -230,7 +230,7 @@ async def listen(page, env, root, model, play, seconds, guard):
         await base.aclose()
 
 
-async def run(root, model, prepare, seconds, guard):
+async def run(root, model, prepare, seconds, guard, listener=listen):
     env = dict(
         os.environ,
         HOME=str(root),
@@ -269,7 +269,7 @@ async def run(root, model, prepare, seconds, guard):
             try:
                 page = await browser.new_page(viewport={"width": 1280, "height": 800})
                 play = await prepare(page)
-                return await listen(page, env, root, model, play, seconds, guard)
+                return await listener(page, env, root, model, play, seconds, guard)
             finally:
                 await browser.close()
     finally:
