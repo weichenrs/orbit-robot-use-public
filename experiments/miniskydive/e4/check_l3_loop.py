@@ -345,3 +345,78 @@ def test_white_claw_next_to_one_or_two_colored_parts_is_not_a_flash():
     belt[5:16, 19:30] = 230
     pair.observe(belt)
     assert pair.side == "rear"
+
+
+def test_level_five_plate_with_shared_bin():
+    import numpy as np
+
+    from l3_loop import chart
+
+    a = np.zeros((800, 1280, 3), dtype=np.int16)
+    a[650:659, 279:288] = (220, 40, 40)
+    a[654:663, 447:456] = (35, 70, 225)
+    a[657:666, 617:626] = (35, 180, 60)
+    assert chart(a, 5) is None
+    a[654:663, 461:470] = (242, 180, 25)
+    assert chart(a, 5) == {"red": "A", "blue": "B", "yellow": "B", "green": "C"}
+    a[650:659, 293:302] = (242, 180, 25)
+    assert chart(a, 5) is None
+
+
+@pytest.mark.parametrize(
+    ("words", "held", "late", "allow"),
+    [
+        ("watch the flash pick the one first", False, False, True),
+        ("watch the flash pick one first", False, False, True),
+        ("watch the flash pick one first", True, False, False),
+        ("watch the flash pick one first", False, True, False),
+        ("watch the flash pick one first left bin", False, False, False),
+        ("keep the gripper closed", False, False, False),
+        ("[unk] flash first", False, False, False),
+    ],
+)
+def test_empty_grasp_overlapping_flash(monkeypatch, words, held, late, allow):
+    from unittest.mock import AsyncMock
+
+    import l3_loop
+
+    voice = Intercom(None, print)
+    voice.flash = l3_loop.FlashPair()
+    voice.started = 1
+    voice.heard = [(1, words)]
+    key = AsyncMock()
+    monkeypatch.setattr(l3_loop, "holding", lambda frame: held)
+
+    async def shot():
+        if late:
+            voice.started += 1
+        return object()
+
+    task = voice.open_empty(0, key, shot)
+    if allow:
+        asyncio.run(task)
+        key.assert_awaited_once_with("Space")
+    else:
+        with pytest.raises(RuntimeError):
+            asyncio.run(task)
+        key.assert_not_awaited()
+
+
+def test_flash_notice_preserves_pending_or_resolved_redirect():
+    from l3_loop import FlashPair
+
+    async def scenario():
+        bus = Intercom(None, print)
+        bus.flash = FlashPair(yellow=True)
+        bus.started = 2
+        bus.heard = [(2, "watch the flash pick the one first")]
+        response = asyncio.create_task(bus.destination(0, "C"))
+        await asyncio.sleep(0.06)
+        assert not response.done()
+        bus.heard.append(
+            (1, "place this one in the left bin then use the original rule")
+        )
+        assert await asyncio.wait_for(response, 1) == "A"
+        assert await bus.destination(2, "C") == "C"
+
+    asyncio.run(scenario())
