@@ -245,3 +245,7 @@ python -m pytest -q check_l3_loop.py check_audit_l4.py check_audit_l5.py
 | 恢复提示开始，浏览器秒 | 40.937 | 76.211 |
 
 四次是同一开发题组的独立单局，不能合成一个连续模式成绩。没有运行完整 MiniSkydive 策略模型，没有测量 ORBIT 增益。
+
+[第五局，接料位置对照](evidence/l5-fifth.json) 得 536 分，4/7。仅将 L5 接料横坐标从 `(1032, 1139, 1143, 1146, 1172, 1172)` 改为 `(1032, 1131, 1125, 1111, 1171, 1171)`。第一轮三项通过，闪光后闭爪未形成夹持，末件也未能夹住。未达到触发第二次改派所需的第五次抬起。单次对照无法分离时延和位置的贡献，保留[第四局配置](https://github.com/weichenrs/orbit-robot-use-public/blob/cfad1bd4f84bc6f0b9acaeb02485ecbcda96e492/experiments/miniskydive/e4/l3_loop.py)。第五局原始导出 SHA-256 为 `325b7eaf82fbdf946506823b3a5cf1fb69f0bc0ea625802e1c5d172ab8542c5e`。
+
+L5 五次独立试跑只有第四局过关，均未通过全部七项。下一步需在保持双件对齐的同时为末件争取时间，验证恢复提示后能先抬起再按原规则放入 A。
