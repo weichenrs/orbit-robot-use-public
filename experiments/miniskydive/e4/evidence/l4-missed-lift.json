@@ -1,0 +1,83 @@
+{
+  "valid": true,
+  "pass": false,
+  "closed_loop": false,
+  "score": 250,
+  "correct": 2,
+  "checks": {
+    "reroute": false,
+    "hold": false,
+    "resume": false,
+    "flash": false
+  },
+  "errors": [
+    "official reroute failed",
+    "official hold failed",
+    "official resume failed",
+    "official flash failed",
+    "flashed item not lifted first after visible cue",
+    "no third lift"
+  ],
+  "role": "agent",
+  "level": 4,
+  "seconds": 72.43,
+  "outcomes": [
+    {
+      "item": 0,
+      "color": "blue",
+      "expected": "A",
+      "where": "A",
+      "result": "correct"
+    },
+    {
+      "item": 1,
+      "color": "green",
+      "expected": "B",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 2,
+      "color": "green",
+      "expected": "B",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 3,
+      "color": "green",
+      "expected": "B",
+      "where": "missed",
+      "result": "missed"
+    },
+    {
+      "item": 4,
+      "color": "red",
+      "expected": "C",
+      "where": "C",
+      "result": "correct"
+    },
+    {
+      "item": 5,
+      "color": "blue",
+      "expected": "A",
+      "where": "missed",
+      "result": "missed"
+    }
+  ],
+  "releases_while_closed": [
+    {
+      "item": 1,
+      "simulation_s": 26.65
+    },
+    {
+      "item": 2,
+      "simulation_s": 34.27
+    }
+  ],
+  "official_four": false,
+  "clean_six": false,
+  "flash_item": 3,
+  "first_pair_lift": null,
+  "pair_lift_order": []
+}

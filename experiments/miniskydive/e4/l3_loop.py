@@ -1,4 +1,4 @@
-"""English L1–L3 single-round development controller. Only pixels and live audio after Start."""
+"""English L1–L4 single-round development controller. Only pixels and live audio after Start."""
 
 import argparse
 import asyncio
@@ -42,6 +42,7 @@ class Intercom:
         self.heard = []
         self.ready = asyncio.Event()
         self.recording = False
+        self.flash = None
 
     def decode(self, pcm):
         rec = KaldiRecognizer(
@@ -59,6 +60,11 @@ class Intercom:
                     "place this one in the",
                     "then use the original rule",
                     "hang on",
+                    *(
+                        ["watch the flash pick the flashing one first"]
+                        if self.flash
+                        else []
+                    ),
                 ]
             ),
         )
@@ -144,6 +150,16 @@ class Intercom:
                 latest = next(
                     (text for i, text in self.heard if i == self.started), None
                 )
+                if (
+                    self.flash
+                    and latest
+                    and self.started == before + 1
+                    and "flash" in latest
+                    and "first" in latest
+                    and not any(w in WORDS for w in latest.split())
+                    and not any(w in latest for w in ("closed", "place", "bin"))
+                ):
+                    return normal
                 if latest and target(latest):
                     return target(latest)
             await asyncio.sleep(0.04)
@@ -194,12 +210,50 @@ def retry_station(a, station, level):
     return None
 
 
+class FlashPair:
+    def __init__(self):
+        self.side = None
+        self.handled = False
+
+    def observe(self, belt):
+        if self.side:
+            return
+        white = (belt.min(axis=2) > 170).sum(axis=0)
+        hot = np.flatnonzero(white >= 4)
+        for group in np.split(hot, np.where(np.diff(hot) > 2)[0] + 1):
+            if not 5 <= len(group) <= 14:
+                continue
+            x = int(np.median(group))
+            for delta, side in ((23, "rear"), (-23, "front")):
+                y = x + delta
+                if 5 <= y < belt.shape[1] - 5 and color(belt[:, y - 5 : y + 6]):
+                    self.side = side
+                    return
+
+    def permit(self, a, station):
+        if not self.side:
+            return False
+        if self.side == "front":
+            return True
+        return bool(color(a[455:475, station + 13 : station + 35]))
+
+
 async def drive(page, voice, log, opts):
     t0 = time.monotonic()
     q = asyncio.Queue(maxsize=1)
     client = await page.context.new_cdp_session(page)
 
     def pixels(event):
+        if voice and voice.flash and voice.started and not voice.flash.side:
+            raw = base64.b64decode(event["data"])
+            if opts.frames:
+                (opts.frames / f"watch-{time.monotonic() - t0:07.3f}.jpg").write_bytes(
+                    raw
+                )
+            belt = Image.open(io.BytesIO(raw)).crop((954, 454, 1036, 475))
+            voice.flash.observe(np.array(belt, dtype=np.int16))
+            if voice.flash.side:
+                log("flash", voice.flash.side)
         if q.full():
             q.get_nowait()
         q.put_nowait((time.monotonic(), event["data"]))
@@ -285,6 +339,12 @@ async def control(page, voice, log, opts, shot, t0):
             await asyncio.sleep(0.04)
         if not voice.ready_for_grasp(before):
             continue
+        # The flash warning can arrive after a missed pickup. A count of
+        # previous deposits cannot identify the pair in that case.
+        pair = voice.flash and not voice.flash.handled and (before or placed == 2)
+        if pair and not voice.flash.permit(a, station):
+            log("wait-pair", voice.flash.side)
+            continue
         log("close", before)
         await key("Space")
         await asyncio.sleep(0.13)
@@ -303,6 +363,8 @@ async def control(page, voice, log, opts, shot, t0):
                 await goto(station, 464, 0.78)
             await key("s", delay=1670)
             continue
+        if pair:
+            voice.flash.handled = True
         c = color(a[150:290, 1010:1150])
         normal = rules[c]
         log("holding", c, normal, before, voice.started)
@@ -315,15 +377,24 @@ async def control(page, voice, log, opts, shot, t0):
         if actual != dest:
             dest = actual
             await goto(BINS[dest], 531, 1.25)
-        await key("s", delay=440)
-        await asyncio.sleep(0.2)
+            if await voice.destination(before, normal) != dest:
+                raise RuntimeError("target changed during redirect")
+        if opts.level < 4:
+            await key("s", delay=440)
+            await asyncio.sleep(0.2)
         if await voice.destination(before, normal) != dest:
             raise RuntimeError("late change")
-        log("open", c, dest, "override" if voice.started > before else "normal")
+        log("open", c, dest, "override" if dest != normal else "normal")
         await key("Space")
         placed += 1
         if placed == count:
             break
+        if opts.level == 4:
+            await asyncio.sleep(0.42)
+            station = min(1164, station + (68 if pair else 18 if placed == 1 else 34))
+            await goto(station, 464, 1.14)
+            await key("s", delay=1250)
+            continue
         await asyncio.sleep(0.26)
         await key("w", delay=725)
         # L1 and L2 have wider spacing and a slower belt.
@@ -362,6 +433,8 @@ async def match(opts, model, base):
 
         async def play(env, model):
             voice = Intercom(model, log)
+            if opts.level == 4:
+                voice.flash = FlashPair()
             async with asyncio.TaskGroup() as tg:
                 audio = tg.create_task(voice.read(env))
                 await asyncio.wait_for(voice.ready.wait(), 10)
@@ -386,7 +459,7 @@ if __name__ == "__main__":
     parser.add_argument("model", type=Path)
     parser.add_argument("arena", type=Path)
     parser.add_argument("result", type=Path)
-    parser.add_argument("--level", type=int, choices=[1, 2, 3], default=3)
+    parser.add_argument("--level", type=int, choices=[1, 2, 3, 4], default=3)
     parser.add_argument("--frames", type=Path)
     parser.add_argument("--yaw", type=int, default=900)
     opts = parser.parse_args()
